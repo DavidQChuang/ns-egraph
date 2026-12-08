@@ -1,0 +1,27 @@
+{
+  "name": "ns-egraph-openchamber",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Browse the active project's exploration graphs in OpenChamber.",
+  "openchamber": {
+    "apiVersion": 1,
+    "engines": { "openchamber": ">=2.8.0" },
+    "contributes": {
+      "panel": {
+        "id": "ns-egraph",
+        "name": "Exploration Graphs",
+        "icon": "node-tree",
+        "entry": "panel/index.html"
+      },
+      "capabilities": ["files"]
+    }
+  },
+  "scripts": {
+    "build": "esbuild panel/main.mjs --bundle --format=iife --minify --outfile=panel/main.js",
+    "test": "node render.test.mjs"
+  },
+  "devDependencies": {
+    "@openchamber/sdk": "2.8.0",
+    "esbuild": "0.25.12"
+  }
+}

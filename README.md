@@ -150,6 +150,14 @@ python3 -m venv .venv
 
 The memory directory's `.semantic/` stores the derived vectors and local model files. Run `recall.py index DIRECTORY` again after editing graphs to refresh changed nodes. Queries use cached vectors for current node revisions. Keep `.semantic/` out of Git.
 
+## Browse graphs in OpenChamber
+
+In OpenChamber 2.8.0 or later, open **Settings → Extensions → Add** and install the [extension folder](integrations/openchamber/) from this checkout. Use its absolute path on the machine running OpenChamber, then approve project file access.
+
+Open **Exploration Graphs** from the right sidebar. Choose a file from the active project or worktree's `.ns-egraph/graphs/` directory, then switch between **Raw JSON** and **MMD** (Mermaid source). Use **Refresh** to pick up files added or edited while the panel is open. The panel reads the files without modifying them.
+
+The folder includes the built panel. To rebuild it after editing the extension, run `npm ci` and `npm run build` from `integrations/openchamber/`. Run `npm test` there to check the renderer against the Python CLI.
+
 ## Automatic recall in agent hosts
 
 Run the installer from the checkout and select the target project. Use the same commands with `--project .` when your working directory is the project and you call the installer by its path.
