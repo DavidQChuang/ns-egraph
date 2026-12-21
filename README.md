@@ -97,10 +97,24 @@ flowchart TD
   style h_5 stroke-dasharray: 5 5
 ```
 
+## An investigation board for agents
+
+Every question becomes a card. Follow its links to inspect evidence, find work that can start, or see why an earlier answer needs review. Try the [duplicate receipts example](examples/receipt-investigation/README.md) from the repository root.
+
+```sh
+graph=examples/receipt-investigation/receipts.json
+python3 egraph.py "$graph" board
+python3 egraph.py "$graph" next
+python3 egraph.py "$graph" issue q-4 --json
+python3 egraph.py "$graph" changes --since 30
+```
+
+These commands are read-only. The [CLI guide](cli.md#investigation-board) explains how work, prerequisites, and evidence determine the lane.
+
 ## Use with agents or scripts
 
 - Set `--actor NAME` before the command on each write to attribute it. The default is `user`. Pass domain metadata as a JSON object with `--payload`. References supplied with `--refs` are opaque external IDs.
-- Run `python3 egraph.py --help` for the command list or `python3 egraph.py sample.json add --help` for command options. Read commands emit JSON except for `render`, which writes Mermaid. Validation exits 1 for graph errors and 0 when it passes, including with warnings.
+- Run `python3 egraph.py --help` for the command list or `python3 egraph.py sample.json add --help` for command options. The board commands accept `--json`, `brief` prints text and `render` writes Mermaid. Validation exits 1 for graph errors and 0 when it passes, including with warnings.
 - For Python callers, import `Graph` from `egraph`. Use `Graph.new(title, origin)` or `Graph.load(Path(...))`, apply operations, and call `save(Path(...))` to persist. After a failed mutation, discard the in-memory working copy before saving.
 - Use a single writer per graph. Each CLI write replaces the file atomically, but overlapping read-modify-write operations can lose updates. Node IDs are scoped to their graph.
 - `verify-source` records an external verification verdict and a report reference. The caller verifies the artifact. After rejecting a source, review its cited observations and retract affected evidence to reopen dependent accepted goals.
@@ -194,6 +208,12 @@ python3 install.py install kiro --project /path/to/project --kiro-agent .kiro/ag
 
 Kiro post-compaction recovery uses the `PostCompact` trigger in the IDE and CLI V3. Kiro CLI 3.6+ with the V3 engine previews hook output over 3,000 characters and provides a path to the full output. [Kiro hook triggers](https://kiro.dev/docs/hooks/types/)
 
+### Enable issue recall
+
+After installing or updating the host integration, set `"recall_mode": "board"` in the project's `.ns-egraph/config.json` and reopen the host. The default is still `menu`.
+
+On a relevant prompt the hook offers one issue. Ask about `receipts.json#q-4` for an exact match if that graph is in the project's graph directory. The hook suppresses repeats until the issue changes. A bare `resume` or `continue` restores a longer brief from the session checkpoint. Use `--done` on the checkpoint to stop automatic issue recall for this session. See [issue recall](cli.md#issue-recall) for limits and host behavior.
+
 ### Enable semantic recall in a host
 
 Start with a regular install. Set `"recall_mode": "excerpt"` in `.ns-egraph/config.json` to use semantic fallback on a text miss. Add at least one graph, then prepare the installed tool's virtual environment and model cache. This example enables semantic recall for Claude Code. Substitute `codex`, `kiro`, or `opencode` for those hosts.
@@ -221,6 +241,8 @@ Removal unregisters that host's hooks and guidance. The saved graphs, checkpoint
 Run the complete offline suite in `tests/` from the repository root with `python3 -B -m unittest -v`.
 
 ## Synthetic evaluations
+
+The [board evaluation](evals/board.md) compares the menu and board hooks on agent decisions, evidence changes and irrelevant prompts. It includes a reproducible comparison with GPT-6 Luna.
 
 The [development set](evals/cases.json) has 19 recall cases and five checkpoint cases across three fictional graphs. It checks whether an excerpt contains the expected revision-linked evidence, whether stale conclusions are flagged, whether a miss stays silent, and whether each hook restores the correct session. The runner builds the graphs and checkpoints in a temporary directory. [Evaluation design reference](https://huggingface.co/blog/agentic-evals)
 
