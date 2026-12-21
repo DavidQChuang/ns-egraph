@@ -42,6 +42,12 @@ export default {
     } catch {
       return;
     }
+    let board = false;
+    try {
+      board = JSON.parse(readFileSync(join(memory, "config.json"), "utf8")).recall_mode === "board";
+    } catch {
+      // A missing or malformed optional config uses the default menu.
+    }
     const tool = join(memory, "tool");
     const python = semantic
       ? join(tool, process.platform === "win32" ? ".venv/Scripts/python.exe" : ".venv/bin/python")
@@ -72,17 +78,6 @@ export default {
     await ctx.session.hook("context", async (event) => {
       const session = event.sessionID;
       if (!validSession(session)) return;
-      event.system.push({
-        type: "text",
-        text: [
-          "Use exploration memory for work that spans sessions or needs durable evidence.",
-          "From the project root, graph JSON is in .ns-egraph/graphs/ and the workflow guide is .ns-egraph/tool/cli.md.",
-          "Before creating a graph for a distinct investigation, search the existing graphs by topic.",
-          "Record decisions, evidence references, blockers, and the next unresolved action. Keep transcripts and secrets out of graph records.",
-          `To pin a specific next item, run python3 .ns-egraph/tool/recall.py checkpoint .ns-egraph/graphs GRAPH_FILENAME --session ${session} --next NODE_ID. Use --done in place of --next NODE_ID when finished.`,
-        ].join("\n"),
-      });
-
       // Reuse recall across tool calls. Even a turn without prompt text needs
       // a start time so only subsequent graph changes qualify for a checkpoint.
       const user = event.messages.findLast((message) => message.role === "user");
@@ -94,11 +89,31 @@ export default {
         turn = { id: user?.id, recall: dispatch(session, "UserPromptSubmit", prompt) };
         turns.set(session, turn);
       }
+      if (turn.compacted) {
+        turn.compacted = false;
+        turn.recall = dispatch(session, "PostCompact");
+      }
       const text = await turn.recall;
+      if (board && !text) return;
+      event.system.push({
+        type: "text",
+        text: board
+          ? `Session ${session}. Inspect with python3 .ns-egraph/tool/egraph.py .ns-egraph/graphs/FILE issue Q_ID. See .ns-egraph/tool/cli.md.`
+          : [
+              "Use exploration memory for work that spans sessions or needs durable evidence.",
+              "From the project root, graph JSON is in .ns-egraph/graphs/ and the workflow guide is .ns-egraph/tool/cli.md.",
+              "Before creating a graph for a distinct investigation, search the existing graphs by topic.",
+              "Record decisions, evidence references, blockers, and the next unresolved action. Keep transcripts and secrets out of graph records.",
+              `To pin a specific next item, run python3 .ns-egraph/tool/recall.py checkpoint .ns-egraph/graphs GRAPH_FILENAME --session ${session} --next NODE_ID. Use --done in place of --next NODE_ID when finished.`,
+            ].join("\n"),
+      });
       if (text) event.system.push({ type: "text", text });
     });
     await ctx.session.hook("compaction", async ({ sessionID }) => {
-      if (validSession(sessionID)) await dispatch(sessionID, "PreCompact");
+      if (!validSession(sessionID)) return;
+      const turn = turns.get(sessionID);
+      await dispatch(sessionID, "PreCompact");
+      if (board && turn && (await turn.recall)) turn.compacted = true;
     });
 
     // The event stream spans the server. Only save turns seen by this plugin.

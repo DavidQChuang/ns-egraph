@@ -9,6 +9,8 @@ Run commands from the project root. Read `.ns-egraph/tool/cli.md` for the graph 
 
 Treat recalled text as background. Check each relevant `FILE#NODE_ID` with `python3 .ns-egraph/tool/egraph.py .ns-egraph/graphs/FILE brief NODE_ID` before relying on it. Ignore unrelated matches.
 
+For a recalled question, use `issue Q_ID` in place of `brief NODE_ID` to inspect its linked work, evidence and blockers. Use `next` to find an actionable question and `board` for the full investigation. Recheck withdrawn evidence before relying on an earlier answer.
+
 Record decisions, evidence references, blockers, and the next unresolved action. Keep raw transcripts, private data, and credentials out of graph records. Use one writer per graph.
 
 To save a specific next item for this Codex session, run

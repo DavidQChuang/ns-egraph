@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from integrations.hooks import SAFE_SESSION, auto_checkpoint, mark_started, prompt_context
+from integrations.hooks import SAFE_SESSION, auto_checkpoint, checkpoint_context, mark_started, prompt_context
 
 
 def context(directory: Path, event: dict, *, semantic: bool = False) -> str:
@@ -14,6 +14,8 @@ def context(directory: Path, event: dict, *, semantic: bool = False) -> str:
     if name == "UserPromptSubmit":
         mark_started(directory, session)
         return prompt_context(directory, event.get("prompt", ""), session, semantic=semantic, dedupe=True)
+    if name == "PostCompact":
+        return checkpoint_context(directory, session)
     if name in ("Stop", "PreCompact"):
         # A plugin can load mid-session. Don't select an unrelated, pre-existing graph.
         mark_started(directory, session)

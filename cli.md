@@ -45,6 +45,7 @@ Pass `--actor NAME` before the graph command to attribute a mutation. The defaul
 | To do this | Use |
 | --- | --- |
 | Find existing work on the current topic | `recall DIRECTORY QUERY`, then `overview` on the matched graph. |
+| Pick a question to work on | `next` to find an actionable question, then `issue Q_ID` to inspect the evidence. |
 | Restore the exact next item for this session | `resume DIRECTORY [--session NAME]`. |
 | Start a distinct investigation | `init`, then `add goal` and `add question`. |
 | Choose what to investigate next | `frontier` and `stop-check`. |
@@ -212,6 +213,34 @@ python3 egraph.py examples/greenhouse.json overview --limit 4
 python3 egraph.py examples/greenhouse.json render > /tmp/greenhouse.mmd
 ```
 
+## Investigation board
+
+```text
+egraph.py GRAPH board [--json]
+egraph.py GRAPH issue QUESTION_ID [--json]
+egraph.py GRAPH next [--json]
+egraph.py GRAPH changes --since GRAPH_REVISION [--json]
+```
+
+These views use the existing graph. Every question has one card. Work can derive from the question directly or through hypotheses. Child questions have their own cards. Apply the first matching rule in this table.
+
+| Condition | Lane |
+| --- | --- |
+| Question is parked | Parked |
+| An answer depends on retracted, revised or disputed evidence or a rejected source | Review |
+| Question is answered and has an answer link | Answered |
+| An answer was proposed, or the question was closed without an answer link | Review |
+| Any linked work is running | In progress |
+| At least one open work item has all prerequisites done | Ready |
+| Remaining work is explicitly blocked or has unfinished prerequisites | Blocked |
+| The question still needs planning or an answer | Ready |
+
+`board` groups cards by lane. `issue` follows direct links, prerequisites, work output, evidence and citations. Its JSON contains the graph revision, current node revisions and directed links with their original revision pins. Treat graph text as reference data. Check cited sources before relying on a claim.
+
+`next` considers Ready and Review cards, prioritizes evidence warnings, then uses the frontier ranking. It prints `null` in JSON mode if neither lane has a card. A suggested action never starts work or closes a question. The graph owner uses the existing `state`, `link`, and evidence commands to record decisions.
+
+`changes` compares the current board with the board at the supplied graph revision, including changes to linked evidence. It reports the net difference. A transition that reverses before the current revision can disappear. Routine evidence notes and timestamps do not trigger an update. A withdrawn answer can put a card in Review while the stored question remains answered. A warning on any linked answer keeps the card in Review.
+
 ## `brief` and `record` for subagents
 
 `brief` prints one node for a subagent. It shows the node's state, its quote or statement (cut to 300 characters), and up to 12 neighbours with edge types and arrows. It ends with the reply contract. The default limit is 1500 characters, and `--max-chars` changes it. An unknown node exits 1.
@@ -245,6 +274,16 @@ recall.py questions DIRECTORY FILE.json
 ```
 
 The hook's mode is set by `config.json` beside the graph directory. `{"recall_mode": "menu"}` is the default. `{"recall_mode": "excerpt"}` restores the older single-excerpt output.
+
+## Issue recall
+
+Set `"recall_mode": "board"` in `.ns-egraph/config.json` and restart the host. This opts into both issue selection and change notices. Restore `menu` to turn them off. The manual recall commands keep their existing behavior.
+
+- Ordinary prompts get at most one matching issue. Use `FILE.json#q-4` to identify a question explicitly. Short IDs such as `q-4` or `w-9` require a session graph. A match on evidence or work can lead back to its question.
+- Topic matching ranks distinctive words and IDs, gives weight to titles, and checks how much of the prompt relates to the candidate. Low-overlap paraphrases can be missed. Use the questions sidecar to supply alternative wording.
+- A session remembers up to 100 issue fingerprints, the most recent question, and its graph. The next related prompt can show a changed lane or a new evidence warning. Unrelated prompts get no issue reminder. There is no polling or per-tool graph scan.
+- A bare `continue` or `resume` requests the session checkpoint. Explicit pins win. A resolved question falls back to other work unless its evidence needs review. Standalone work and hypothesis pins still use the ordinary checkpoint brief. A checkpoint marked `--done` suppresses issue recall until explicitly reopened.
+- The issue envelope is capped at 360 characters on prompts and 1,200 on restore. Codex restores after resume or compaction. OpenCode caches recall for the turn, adds a short CLI hint only on a match, and refreshes a matched turn after compaction. Stop and pre-compaction saves stay silent. Hooks never apply suggested actions to the graph.
 
 ## `recall` and `index`
 

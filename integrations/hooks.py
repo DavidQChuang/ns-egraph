@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 from egraph import GraphError, write_json
+from integrations.board import board_context
 from recall import HEADER, MAX_CHARS, checkpoint, checkpoint_path, load_graphs, menu_text, resume, retrieve
 
 
@@ -75,17 +76,38 @@ def format_context(method: str, text: str) -> Injection:
     return Injection(opening + "".join(lines) + closing, method, len(lines))
 
 
+def issue_context(directory: Path, session: str, prompt=None) -> Injection:
+    if not session:
+        return Injection()
+    root = directory.resolve()
+    saved = read_checkpoint(root, session)
+    state = read_state(root, session)
+    text = board_context(root, prompt, saved, state)
+    if text:
+        try:
+            write_state(root, session, state)
+        except OSError:
+            pass
+        return Injection(text, "board", 1)
+    if text is None:
+        return format_context("checkpoint", resume(root, session))
+    return Injection()
+
+
 def checkpoint_context(directory: Path, session: str) -> Injection:
+    if recall_mode(directory) == "board":
+        return issue_context(directory, session)
     return format_context("checkpoint", resume(directory, session)) if session else Injection()
 
 
 def recall_mode(directory: Path) -> str:
-    """Return "excerpt" when config.json beside the memory directory says so. Otherwise "menu"."""
+    """Use the configured recall policy, defaulting to title menus."""
     try:
         config = json.loads((directory.resolve().parent / "config.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return "menu"
-    return "excerpt" if isinstance(config, dict) and config.get("recall_mode") == "excerpt" else "menu"
+    mode = config.get("recall_mode") if isinstance(config, dict) else None
+    return mode if mode in ("board", "excerpt") else "menu"
 
 
 def session_file(directory: Path, session: str) -> Path:
@@ -211,7 +233,14 @@ def auto_checkpoint(directory: Path, session: str) -> None:
     state = read_state(root, session)
     cutoff = next((state[key] for key in ("checkpointed", "started")
                    if isinstance(state.get(key), (int, float))), 0)
-    path = bound_graph(root, state)
+    if recall_mode(root) == "board":
+        saved = read_checkpoint(root, session)
+        if saved.get("done") or saved.get("next"):
+            return
+        name = state.get("board_focus", {}).get("graph")
+        path = root / name if name and name == Path(name).name else None
+    else:
+        path = bound_graph(root, state)
     if path is None:
         changed = [(path.stat().st_mtime, path) for path, _ in load_graphs(root)]
         changed = [(mtime, path) for mtime, path in changed if mtime > cutoff]
@@ -234,7 +263,10 @@ def auto_checkpoint(directory: Path, session: str) -> None:
 
 def read_checkpoint(root: Path, session: str) -> dict:
     try:
-        data = json.loads(checkpoint_path(root, session).read_text(encoding="utf-8"))
+        path = checkpoint_path(root, session)
+        if path.is_symlink() or path.parent.is_symlink():
+            return {}
+        data = json.loads(path.read_text(encoding="utf-8"))
         return data if isinstance(data, dict) else {}
     except (OSError, ValueError):
         return {}
@@ -247,7 +279,10 @@ def prompt_context(directory: Path, prompt: str, session: str, *,
     if re.fullmatch(r"(?:please\s+)?(?:resume|continue)(?:\s+(?:this|the)\s+task)?[.!?]?",
                     prompt.strip(), re.IGNORECASE):
         return checkpoint_context(directory, session)
-    if recall_mode(directory) == "menu":
+    mode = recall_mode(directory)
+    if mode == "board":
+        return issue_context(directory, session, prompt)
+    if mode == "menu":
         exclude = set(shown_keys(read_state(directory, session))) if session else set()
         text = menu_text(directory, prompt, session=session or None, exclude=exclude)
         if session and text:
