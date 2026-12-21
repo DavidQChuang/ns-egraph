@@ -278,6 +278,8 @@ Use one session key consistently. The default comes from `NS_EGRAPH_SESSION` whe
 
 In a Codex shell, pass `--session "${CODEX_SESSION_ID:-$CODEX_THREAD_ID}"` to use the same session as the hooks. Codex saves automatically at the end of a turn and before compaction. Save an explicit `--next` to pin a particular unresolved item.
 
+OpenCode also saves at the end of a turn and before compaction. An automatic save keeps an explicit `--next` for the same graph and leaves a checkpoint marked `--done` closed. To reopen a closed task, save a new checkpoint explicitly.
+
 ```sh
 python3 recall.py checkpoint "$memory_dir" packing.json --session demo --next w-9
 python3 recall.py resume "$memory_dir" --session demo

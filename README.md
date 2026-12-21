@@ -176,13 +176,15 @@ Each command sets up one host. The installer copies the CLI and guide to `.ns-eg
 | Claude Code | Hooks are merged into `.claude/settings.local.json`. Agent guidance is installed at `.claude/rules/ns-egraph.md`. |
 | Codex | Hooks are merged into `.codex/hooks.json`. The [project skill](https://developers.openai.com/codex/skills/) is installed at `.agents/skills/ns-egraph/SKILL.md`. Existing `AGENTS.md` files stay unchanged. |
 | Kiro | Hooks are installed at `.kiro/hooks/ns-egraph.json`. Auto-included guidance is installed at `.kiro/steering/ns-egraph.md`. |
-| OpenCode 2 | The [project plugin](https://opencode.ai/docs/plugins/) at `.opencode/plugins/ns-egraph/index.js` adds guidance and recall to the model's context and supplies the session ID for checkpoint commands. |
+| OpenCode 2 | The [project plugin](https://opencode.ai/docs/plugins/) at `.opencode/plugins/ns-egraph/index.js` adds guidance, prompt recall, and automatic checkpoints. |
 
 Restart or reopen the project in the host so it loads the hooks. On a match, prompts receive a short menu of graph titles by default or an excerpt in [excerpt mode](cli.md#menu-and-questions). A bare `continue` or `resume` checks the active session's checkpoint. Recall context fits within 5,000 characters. [Claude Code hooks](https://code.claude.com/docs/en/hooks) · [Kiro hooks](https://kiro.dev/docs/hooks/) · [Kiro steering](https://kiro.dev/docs/steering/)
 
 For local Codex, install at the repository root. Open the trusted project and use `/hooks` to review and trust the [Codex hooks](https://developers.openai.com/codex/hooks/). Repeat the review if the commands change. On macOS and Linux, you can start Codex in a Git subdirectory. On Windows or outside Git, start it at the project root.
 
 Codex runs recall on `UserPromptSubmit` and saves a checkpoint on `Stop` and `PreCompact` when the session has a matching or recently changed graph. On resume or after compaction, `SessionStart` restores the session's open checkpoint. See the [CLI guide](cli.md) to save an explicit next item or mark the task done.
+
+OpenCode saves before compaction and when a turn completes, fails, or is interrupted. It uses the graph the session matched most often, falling back to the most recently changed graph since the last save or session start. Type `continue` or `resume` in the same session to pick up the next open item. To update an existing installation, rerun the OpenCode install command.
 
 To register Kiro hooks with one existing workspace agent profile, select it during installation. The installer adds the steering file to that profile's resources and remembers the profile for removal.
 

@@ -109,6 +109,30 @@ class TestHookInstall(unittest.TestCase):
         self.assertEqual(self.event_log()[0]["method"], "lexical")
         self.assertNotIn("heat", json.dumps(self.event_log()))
 
+    def test_opencode_checkpoint_ignores_unchanged_graphs_and_keeps_manual_state(self):
+        command = 'python3 -B ".ns-egraph/tool/integrations" opencode'
+        session = "ses_example"
+        graph = self.graphs / "greenhouse.json"
+        saved = checkpoint_path(self.graphs, session)
+        os.utime(graph, (1000, 1000))
+        self.assertEqual(self.run_hook(command, {"session_id": session, "prompt": "Unrelated question"}), "")
+        stop = {"session_id": session, "hook_event_name": "Stop"}
+        self.assertEqual(self.run_hook(command, stop), "")
+        self.assertFalse(saved.exists())
+        state = json.loads((self.graphs.parent / "sessions/ses_example.json").read_bytes())
+        self.assertGreaterEqual(state["checkpointed"], state["started"])
+
+        changed = state["checkpointed"] + 60
+        os.utime(graph, (changed, changed))
+        compact = {"session_id": session, "hook_event_name": "PreCompact"}
+        self.assertEqual(self.run_hook(command, compact), "")
+        self.assertEqual(json.loads(saved.read_bytes())["graph"], graph.name)
+        for next_node, done in (("q-11", False), (None, True)):
+            checkpoint(self.graphs, Path(graph.name), session, next_node, done)
+            previous = saved.read_bytes()
+            self.assertEqual(self.run_hook(command, stop), "")
+            self.assertEqual(saved.read_bytes(), previous)
+
     def test_kiro_prompt_from_environment_and_legacy_json(self):
         self.use_excerpt_mode()
         command = self.kiro_command("UserPromptSubmit")

@@ -7,6 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from integrations.hooks import read_checkpoint
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -195,6 +197,21 @@ class TestInstall(unittest.TestCase):
         self.assertFalse(plugin.exists())
         self.assertEqual(unrelated.read_text(encoding="utf-8"), "// Existing plugin\n")
         self.assertTrue(graph.is_file())
+
+    @unittest.skipUnless(shutil.which("node"), "requires Node.js to run the OpenCode plugin")
+    def test_opencode_plugin_checkpoints_turns_and_compaction(self):
+        self.installer("install", "opencode")
+        graphs = self.project / ".ns-egraph/graphs"
+        shutil.copyfile(ROOT / "examples/greenhouse.json", graphs / "greenhouse.json")
+        self.write_json(".opencode/package.json", {"type": "module"})
+        result = subprocess.run(["node", ROOT / "tests/opencode.mjs"], cwd=self.project,
+                                text=True, capture_output=True, timeout=20)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        for session in ("completed", "failed", "interrupted", "compact"):
+            with self.subTest(session=session):
+                self.assertEqual(read_checkpoint(graphs, session),
+                                 {"graph": "greenhouse.json", "next": None, "done": False})
+        self.assertFalse((graphs.parent / "sessions/foreign.json").exists())
 
     def test_remove_refuses_edited_steering_and_keeps_hooks(self):
         self.installer("install", "kiro")
