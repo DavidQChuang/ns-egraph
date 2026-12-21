@@ -8,6 +8,7 @@ Run "egraph.py GRAPH COMMAND --help" for individual commands.
 from __future__ import annotations
 
 import argparse
+from collections import Counter, defaultdict, deque
 import copy
 import datetime as _dt
 import json
@@ -356,6 +357,31 @@ class Graph:
                     out.append(f"{e['id']} pinned {e['src']}@{e['src_rev']} but current content rev {self._content_rev(e['src'])}")
         return out
 
+    def review_reasons(self, *, include_conflicts=False, report=None):
+        """Propagate evidence warnings through chains of claims to answers."""
+        if report is None:
+            report = self.stale_report()
+        stale = dict(line.split(" ", 1) for line in report)
+        reasons, downstream = {}, defaultdict(list)
+        for e in self.d["edges"]:
+            start, end = e["src"], e["dst"]
+            if e["type"] == "cites" and self.state(end) == "rejected":
+                reasons[start] = f"Source {end} rejected"
+            if e["type"] in ("supports", "refutes", "answers"):
+                downstream[start].append(end)
+                if e["id"] in stale:
+                    reasons[end] = stale[e["id"]]
+                elif include_conflicts and e["type"] == "refutes":
+                    reasons[end] = f"{start} refutes {end}"
+        pending = deque(reasons)
+        while pending:
+            n = pending.popleft()
+            for target in downstream[n]:
+                if target not in reasons:
+                    reasons[target] = reasons[n]
+                    pending.append(target)
+        return reasons
+
     def _content_rev(self, nid):
         """Latest revision that changed title/payload content (state-only changes don't count)."""
         revs = self.node(nid)["revisions"]
@@ -626,6 +652,168 @@ class Graph:
         }
 
 
+class IssueBoard:
+    """Read-only projection of one graph revision. Questions are the only cards."""
+
+    lanes = ("Ready", "In progress", "Blocked", "Review", "Answered", "Parked")
+
+    def __init__(self, graph: Graph):
+        self.graph = graph
+        self.outgoing = defaultdict(list)
+        self.incoming = defaultdict(list)
+        for link in graph.d["edges"]:
+            self.outgoing[link["src"]].append(link)
+            self.incoming[link["dst"]].append(link)
+        self.review = graph.review_reasons(include_conflicts=True)
+        self.cards = {q: self._card(q) for q in graph.d["nodes"] if graph.kind(q) == "question"}
+
+    def _card(self, q):
+        g = self.graph
+        answers = [e["src"] for e in self.incoming[q] if e["type"] == "answers"]
+        # The CLI workflow can derive work through an intervening hypothesis.
+        # A child question owns its own work, even if it shares a parent.
+        work, hypotheses = [], []
+        pending, seen = deque([q]), {q}
+        while pending:
+            for edge in self.outgoing[pending.popleft()]:
+                child = edge["dst"]
+                if edge["type"] != "derives" or child in seen:
+                    continue
+                seen.add(child)
+                if g.kind(child) == "work":
+                    work.append(child)
+                elif g.kind(child) == "hypothesis":
+                    hypotheses.append(child)
+                    pending.append(child)
+        running = [w for w in work if g.state(w) == "running"]
+        ready, blockers = [], []
+        for w in work:
+            if g.state(w) == "blocked":
+                blockers.append(f"{w} blocked " + str(g.cur(w)["payload"].get("note", "")))
+            elif g.state(w) == "open":
+                deps = [e["dst"] for e in self.outgoing[w]
+                        if e["type"] == "depends_on" and g.state(e["dst"]) != "done"]
+                if deps:
+                    blockers.append(f"{w} needs " + ", ".join(deps))
+                else:
+                    ready.append(w)
+
+        if g.state(q) == "parked":
+            lane, action = "Parked", "Deferred"
+        elif q in self.review:
+            lane, action = "Review", "Recheck evidence. " + self.review[q]
+        elif g.state(q) == "answered":
+            lane, action = ("Answered", "Answer recorded") if answers else ("Review", "Missing answer link")
+        elif answers:
+            lane, action = "Review", "Verify proposed answer " + ", ".join(answers)
+        elif running:
+            lane, action = "In progress", "Running " + ", ".join(f"{w} ({g.cur(w)['actor']})" for w in running)
+        elif ready:
+            lane, action = "Ready", "Start " + ", ".join(ready)
+        elif blockers:
+            lane, action = "Blocked", " / ".join(blockers)
+        else:
+            lane, action = "Ready", "Plan work or link an answer"
+        return {"id": q, "title": g.cur(q)["title"], "state": g.state(q), "lane": lane,
+                "action": action, "work": work, "ready": ready, "answers": answers, "hypotheses": hypotheses}
+
+    def next_issue(self):
+        """Prioritize invalidated answers, then use the normal frontier ranking."""
+        candidates = [c for c in self.cards.values() if c["lane"] in ("Review", "Ready")]
+        ranks = {row["id"]: i for i, row in enumerate(self.graph.frontier(len(self.graph.d["nodes"])))}
+        return min(candidates, key=lambda c: (c["id"] not in self.review, ranks.get(c["id"], len(ranks))),
+                   default=None)
+
+    def issue(self, q):
+        if q not in self.cards:
+            raise GraphError("invalid_argument", f"expected a question ID, got {q}")
+        g = self.graph
+        # Start at direct links. Follow evidence toward its sources, never into
+        # other questions that happen to share a goal or observation.
+        card = self.cards[q]
+        included = {q, *card["work"], *card["hypotheses"]}
+        included.update(e["src"] for e in self.incoming[q])
+        included.update(e["dst"] for e in self.outgoing[q])
+        pending = list(included)
+        while pending:
+            n = pending.pop()
+            related = []
+            if g.kind(n) in ("claim", "hypothesis"):
+                related.extend(e["src"] for e in self.incoming[n] if e["type"] in ("supports", "refutes"))
+            related.extend(e["dst"] for e in self.outgoing[n] if e["type"] in ("cites", "depends_on", "yields"))
+            for other in related:
+                if other not in included:
+                    included.add(other)
+                    pending.append(other)
+        return {**self.cards[q], "revision": g.d["revision"],
+                "nodes": {n: {"kind": g.kind(n), **g.cur(n)} for n in g.d["nodes"] if n in included},
+                "links": [e for e in g.d["edges"] if e["src"] in included and e["dst"] in included]}
+
+    def signals(self, issue):
+        """Decision-relevant changes. Ignore routine notes, timestamps and unrelated edits."""
+        evidence = [(n, self.graph._content_rev(n), r["state"]) for n, r in issue["nodes"].items()
+                    if r["kind"] in ("observation", "claim", "source")]
+        return self.cards[issue["id"]], evidence, [e["id"] for e in issue["links"]]
+
+    def changes(self, since):
+        """Compare cards at two graph revisions. Each node event appends one revision."""
+        d = self.graph.d
+        if not 0 <= since <= d["revision"]:
+            raise GraphError("invalid_argument", "expected a revision between zero and the graph revision")
+        counts = Counter(e["node"] for e in d["events"] if e["rev"] <= since and "node" in e)
+        nodes = {n: {**v, "revisions": v["revisions"][:counts[n]]}
+                 for n, v in d["nodes"].items() if n in counts}
+        previous = IssueBoard(Graph({**d, "revision": since, "nodes": nodes,
+                                     "edges": [e for e in d["edges"] if e["created_rev"] <= since]}))
+        return [{**card, "before": previous.cards.get(q, {}).get("lane")}
+                for q, card in self.cards.items()
+                if q not in previous.cards or self.signals(self.issue(q)) != previous.signals(previous.issue(q))]
+
+    def describe(self, q):
+        issue = self.issue(q)
+        lines = [card_text(issue)]
+        nodes = issue["nodes"]
+        for e in issue["links"]:
+            src, dst = e["src"], e["dst"]
+            lines.append(f"{src} --{e['type']}--> {dst}")
+        for nid, node in nodes.items():
+            if nid != q:
+                lines.append(f"{nid}@{node['rev']} [{node['state']}] {node['title']}")
+            body = node["payload"].get("quote") or node["payload"].get("statement")
+            if body:
+                lines.append("  " + " ".join(str(body).split()))
+        return "\n".join(lines)
+
+
+def card_text(card):
+    previous = card.get("before")
+    lane = (previous + " -> " if previous else "") + card["lane"]
+    return f"{card['id']} [{lane}] {card['title']}  —  {card['action']}"
+
+
+def print_board(graph, args):
+    board = IssueBoard(graph)
+    if args.cmd == "issue":
+        if not args.json:
+            print(board.describe(args.node))
+            return
+        result = board.issue(args.node)
+    elif args.cmd == "next":
+        result = board.next_issue()
+    elif args.cmd == "changes":
+        result = board.changes(args.since)
+    else:
+        result = [c for lane in board.lanes for c in board.cards.values() if c["lane"] == lane]
+    if args.json:
+        print(json.dumps(result, indent=1))
+    elif args.cmd == "next":
+        print(card_text(result) if result else "No actionable questions")
+    else:
+        print(f"{graph.d['title']} (revision {graph.d['revision']})")
+        for card in result:
+            print(card_text(card))
+
+
 # ------------------------------------------------------------------ CLI
 def _ids(s):
     return [x for x in (s or "").split(",") if x]
@@ -714,6 +902,13 @@ def main(argv=None) -> int:
     p = sub.add_parser("validate"); sub.add_parser("render")
     p = sub.add_parser("brief"); p.add_argument("node"); p.add_argument("--max-chars", type=int, default=1500)
     p = sub.add_parser("record"); p.add_argument("file", type=Path)
+    for command in ("board", "issue", "next", "changes"):
+        p = sub.add_parser(command)
+        p.add_argument("--json", action="store_true", help="machine-readable output")
+        if command == "issue":
+            p.add_argument("node")
+        elif command == "changes":
+            p.add_argument("--since", type=int, required=True, help="previous graph revision")
     p = sub.add_parser("frontier"); p.add_argument("--limit", type=int, default=10)
     p = sub.add_parser("overview"); p.add_argument("--limit", type=int, default=8)
     p = sub.add_parser("stop-check"); p.add_argument("--max-work", type=int, default=8)
@@ -784,6 +979,9 @@ def main(argv=None) -> int:
             if ids:
                 g.save(a.graph)
             print(json.dumps({"ok": True, "recorded": len(ids), "ids": ids})); return 0
+        elif a.cmd in ("board", "issue", "next", "changes"):
+            print_board(g, a)
+            return 0
         elif a.cmd == "frontier":
             print(json.dumps(g.frontier(a.limit), indent=1)); return 0
         elif a.cmd == "overview":

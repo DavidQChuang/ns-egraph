@@ -10,7 +10,7 @@ import math
 import os
 import re
 import sys
-from collections import Counter, defaultdict, deque
+from collections import Counter, defaultdict
 from pathlib import Path
 
 from egraph import Graph, GraphError, write_json
@@ -248,21 +248,9 @@ def recall(root: Path, query: str, *, semantic: bool = False) -> str:
 
 def expand(path: Path, graph: Graph, seed: str) -> str:
     edges = defaultdict(list)
-    stale = {message.split()[0] for message in graph.stale_report()}
-    review = set()
-    for edge in graph.d["edges"]:
-        start, end = edge["src"], edge["dst"]
-        relation = edge["type"]
-        if relation == "cites" and graph.state(end) == "rejected":
-            review.add(start)
-        if relation in {"supports", "refutes", "answers"} and edge["id"] in stale:
-            review.add(end)
-    pending = deque(review)
-    while pending:
-        for edge in graph.edges(src=pending.popleft()):
-            if edge["type"] in {"supports", "refutes", "answers"} and edge["dst"] not in review:
-                review.add(edge["dst"])
-                pending.append(edge["dst"])
+    report = graph.stale_report()
+    stale = {message.split()[0] for message in report}
+    review = graph.review_reasons(report=report)
     for edge in graph.d["edges"]:
         start, end = edge["src"], edge["dst"]
         if edge["id"] in stale or any(graph.state(node) in INACTIVE or node in review
@@ -318,7 +306,7 @@ def full_text(graph: Graph, nid: str) -> str:
 
 def menu_candidates(graphs, query: str, scope: str | None = None, size: int = MENU_SIZE,
                     questions: dict | None = None, *, exclude: set[str] = frozenset(),
-                    min_shared: int = MENU_MIN_SHARED):
+                    min_shared: int = MENU_MIN_SHARED, tokenize=words):
     """Rank active, non-origin nodes that share rare words or numeric ids with the query.
 
     N and df count nodes across every graph. A scope (a graph file name) only filters the
@@ -333,7 +321,7 @@ def menu_candidates(graphs, query: str, scope: str | None = None, size: int = ME
             if graph.kind(nid) == "origin" or graph.state(nid) in INACTIVE:
                 continue
             text = "\n".join([full_text(graph, nid), *questions.get(f"{path.name}#{nid}", [])])
-            nodes.append((path, nid, words(text) - MENU_STOP, set(NUMBER.findall(text.casefold()))))
+            nodes.append((path, nid, tokenize(text) - MENU_STOP, set(NUMBER.findall(text.casefold()))))
     total = len(nodes)
     df = Counter()
     number_df = Counter()
@@ -343,7 +331,7 @@ def menu_candidates(graphs, query: str, scope: str | None = None, size: int = ME
     limit = max(RARE_MIN, RARE_SHARE * total)
     idf = {word: math.log(1 + total / count) for word, count in df.items() if count <= limit}
     rare_numbers = {number for number, count in number_df.items() if count <= limit}
-    query_words = words(query) - MENU_STOP
+    query_words = tokenize(query) - MENU_STOP
     query_numbers = set(NUMBER.findall(query.casefold()))
     candidates = []
     for path, nid, node_words, node_numbers in nodes:
