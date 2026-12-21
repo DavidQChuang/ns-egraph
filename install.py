@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install or remove ns-egraph hooks in a Claude Code or Kiro project."""
+"""Install or remove ns-egraph hooks in a Claude Code, Codex, Kiro, or OpenCode project."""
 
 import argparse
 import hashlib
@@ -16,9 +16,15 @@ TOOL = HOME_DIR / "tool"
 KIRO_PROFILE_DIR = Path(".kiro/agents")
 STEERING = {
     "claude": (Path(".claude/rules/ns-egraph.md"), "integrations/claude/rule.md"),
+    "codex": (Path(".agents/skills/ns-egraph/SKILL.md"), "integrations/codex/SKILL.md"),
     "kiro": (Path(".kiro/steering/ns-egraph.md"), "integrations/kiro/steering.md"),
 }
-CLAUDE_SETTINGS = Path(".claude/settings.local.json")
+HOSTS = (*STEERING, "opencode")
+OPENCODE_PLUGIN = Path(".opencode/plugins/ns-egraph/index.js")
+GROUPED_HOOKS = {
+    "claude": (Path(".claude/settings.local.json"), {"SessionStart", "UserPromptSubmit"}),
+    "codex": (Path(".codex/hooks.json"), {"SessionStart", "UserPromptSubmit", "PreCompact", "Stop"}),
+}
 KIRO_HOOKS = Path(".kiro/hooks/ns-egraph.json")
 KIRO_RESOURCE = "file://.kiro/steering/ns-egraph.md"
 OLD_COMMANDS = {
@@ -76,6 +82,9 @@ def new_command(host: str, semantic: bool) -> str:
     interpreter = f'"{prefix}{semantic_python().as_posix()}"' if semantic else "python3"
     launcher = (TOOL / "integrations").as_posix()
     command = f'{interpreter} -B "{prefix}{launcher}" {host}'
+    if host == "codex" and os.name != "nt":
+        # Codex runs hooks from the session cwd, which may be below the Git root.
+        command = 'cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)" && ' + command
     return command + " --semantic" if semantic else command
 
 
@@ -83,7 +92,7 @@ def recognized_commands(host: str) -> set[str]:
     standard = new_command(host, False)
     commands = {standard, new_command(host, True)}
     # Recognize copies of the previously documented shell commands.
-    for command in OLD_COMMANDS[host]:
+    for command in OLD_COMMANDS.get(host, ()):
         commands.update((command, command + " --semantic"))
         commands.add(command.replace("python3 -B", ".venv/bin/python -B") + " --semantic")
     return commands
@@ -102,7 +111,7 @@ def update_events(settings: dict, events: set[str], host: str, command: str | No
         existing = hooks.get(event, [])
         if not isinstance(existing, list):
             raise ValueError(f"Expected a list for the {event} hooks")
-        if host == "claude":
+        if host in GROUPED_HOOKS:
             items = []
             for group in existing:
                 if "hooks" not in group:
@@ -183,23 +192,29 @@ def apply(root: Path, host: str, *, install: bool, semantic: bool, kiro_agent: P
             raise ValueError("The recorded Kiro profile must be in .kiro/agents/")
         receipt["kiro_agent"] = profile.as_posix()
 
-    command = new_command(host, semantic) if install else None
+    command = new_command(host, semantic) if install and host != "opencode" else None
     # Validate every destination before changing host settings.
     if install and semantic and not (root / semantic_python()).is_file():
         raise ValueError(f"Create a virtual environment at {root / TOOL / '.venv'} before using --semantic")
-    rule, template = STEERING[host]
-    managed = {rule: (SOURCE / template).read_bytes() if install else None}
+    if host == "opencode":
+        managed = {OPENCODE_PLUGIN: (SOURCE / "integrations/opencode/index.js").read_bytes() if install else None}
+        if install:
+            receipt["semantic"] = semantic
+    else:
+        rule, template = STEERING[host]
+        managed = {rule: (SOURCE / template).read_bytes() if install else None}
     settings_path = None
     settings = None
     original_settings = None
-    if host == "claude":
-        settings_path = project_file(root, CLAUDE_SETTINGS)
+    if host in GROUPED_HOOKS:
+        relative, events = GROUPED_HOOKS[host]
+        settings_path = project_file(root, relative)
         if install and not settings_path.exists():
             receipt["created_settings"] = True
         settings = load_json(settings_path)
         original_settings = json_bytes(settings)
-        update_events(settings, {"SessionStart", "UserPromptSubmit"}, host, command)
-    elif profile:
+        update_events(settings, events, host, command)
+    elif host == "kiro" and profile:
         settings_path = project_file(root, profile)
         if settings_path.exists() or install:
             if not settings_path.is_file():
@@ -207,7 +222,7 @@ def apply(root: Path, host: str, *, install: bool, semantic: bool, kiro_agent: P
             settings = load_json(settings_path)
             original_settings = json_bytes(settings)
             update_kiro_profile(settings, command)
-    else:
+    elif host == "kiro":
         managed[KIRO_HOOKS] = json_bytes(kiro_hooks(command)) if command else None
 
     files = receipt.get("files", {})
@@ -221,11 +236,14 @@ def apply(root: Path, host: str, *, install: bool, semantic: bool, kiro_agent: P
         owned_file(path, data, previous)
 
     if install:
-        scripts = ["install.py", "egraph.py", "recall.py", "semantic_recall.py", "requirements-semantic.txt",
+        scripts = ["install.py", "egraph.py", "recall.py", "ingest.py", "semantic_recall.py", "requirements-semantic.txt",
                    "README.md", "cli.md"]
-        templates = [item.relative_to(SOURCE) for item in (SOURCE / "integrations").rglob("*")
-                     if item.is_file() and item.suffix in {".py", ".json", ".md"}]
-        for relative in [*map(Path, scripts), *templates]:
+        integration_root = SOURCE / "integrations"
+        templates = list(integration_root.glob("*.py"))
+        for name in HOSTS:
+            templates.extend(item for item in (integration_root / name).iterdir()
+                             if item.is_file() and item.suffix in {".py", ".json", ".md", ".js"})
+        for relative in [*map(Path, scripts), *(item.relative_to(SOURCE) for item in templates)]:
             write_file(project_file(root, TOOL / relative), (SOURCE / relative).read_bytes())
         project_file(root, HOME_DIR / "graphs").mkdir(parents=True, exist_ok=True)
         ignore = project_file(root, HOME_DIR / ".gitignore")
@@ -256,7 +274,7 @@ def main() -> int:
     commands = parser.add_subparsers(dest="action", required=True)
     for action in ("install", "remove"):
         sub = commands.add_parser(action)
-        sub.add_argument("host", choices=tuple(STEERING))
+        sub.add_argument("host", choices=HOSTS)
         sub.add_argument("--project", type=Path, default=Path.cwd(), help="project directory (default: current directory)")
         if action == "install":
             sub.add_argument("--semantic", action="store_true", help="use the installed tool's virtual environment for recall")
@@ -277,6 +295,8 @@ def main() -> int:
     if changed:
         action = "Installed" if args.action == "install" else "Removed"
         print(f"{action} ns-egraph hooks and guidance for {args.host} in {root}")
+        if args.host == "codex" and args.action == "install":
+            print("Reopen the trusted project in Codex and review the hooks with /hooks.")
     else:
         print(f"No managed {args.host} installation in {root}")
     return 0

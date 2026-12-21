@@ -7,6 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from integrations.hooks import read_checkpoint
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -50,12 +52,81 @@ class TestInstall(unittest.TestCase):
         self.assertEqual(json.loads(path.read_bytes()), original)
         self.assertFalse((self.project / ".claude/rules/ns-egraph.md").exists())
 
+    def test_codex_merge_reinstall_and_remove_preserve_project_settings(self):
+        original = {
+            "description": "Project automation",
+            "hooks": {"SessionStart": [{"matcher": "startup", "hooks": [
+                {"type": "command", "command": "echo custom"},
+            ]}]},
+        }
+        path = self.write_json(".codex/hooks.json", original)
+        agents = self.project / "AGENTS.md"
+        agents.write_text("Project instructions\n", encoding="utf-8")
+        self.installer("install", "codex")
+        installed = path.read_bytes()
+        self.installer("install", "codex")
+        self.assertEqual(path.read_bytes(), installed)
+        hooks = json.loads(installed)["hooks"]
+        self.assertEqual(len(hooks["SessionStart"]), 2)
+        self.assertEqual(hooks["SessionStart"][0], original["hooks"]["SessionStart"][0])
+        skill = self.project / ".agents/skills/ns-egraph/SKILL.md"
+        self.assertIn("CODEX_SESSION_ID", skill.read_text(encoding="utf-8"))
+
+        self.installer("remove", "codex")
+        self.installer("remove", "codex")
+        self.assertEqual(json.loads(path.read_bytes()), original)
+        self.assertFalse(skill.exists())
+        self.assertEqual(agents.read_text(encoding="utf-8"), "Project instructions\n")
+
+    @unittest.skipUnless(os.name == "posix" and shutil.which("git"), "requires Git and a POSIX shell")
+    def test_codex_hooks_run_from_a_repository_subdirectory(self):
+        subprocess.run(["git", "init", "-q"], cwd=self.project, check=True)
+        self.installer("install", "codex")
+        path = self.project / ".codex/hooks.json"
+        settings = json.loads(path.read_bytes())
+        self.assertEqual(settings, json.loads((ROOT / "integrations/codex/hooks.json").read_bytes()))
+        graph = self.project / ".ns-egraph/graphs/greenhouse.json"
+        shutil.copyfile(ROOT / "examples/greenhouse.json", graph)
+        nested = self.project / "nested"
+        nested.mkdir()
+        event = {"hook_event_name": "UserPromptSubmit", "session_id": "alpha",
+                 "prompt": "Do seedlings recover after watering?"}
+
+        def recall():
+            hooks = json.loads(path.read_bytes())["hooks"]
+            command = hooks["UserPromptSubmit"][0]["hooks"][0]["command"]
+            result = subprocess.run(command, shell=True, cwd=nested, input=json.dumps(event),
+                                    text=True, capture_output=True, check=True)
+            return json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
+
+        self.assertIn("greenhouse.json#q-11", recall())
+
+        self.installer("install", "codex", "--semantic", ok=False)
+        self.assertEqual(json.loads(path.read_bytes()), settings)
+        python = self.project / ".ns-egraph/tool/.venv/bin/python"
+        python.parent.mkdir(parents=True)
+        python.symlink_to(sys.executable)
+        self.installer("install", "codex", "--semantic")
+        for groups in json.loads(path.read_bytes())["hooks"].values():
+            self.assertEqual(len(groups), 1)
+            command = groups[0]["hooks"][0]["command"]
+            self.assertIn(".venv/bin/python", command)
+            self.assertIn("--semantic", command)
+        self.write_json(".ns-egraph/config.json", {"recall_mode": "excerpt"})
+        event["prompt"] = "heat"
+        self.assertIn("greenhouse.json#h-5@2", recall())
+        self.installer("remove", "codex")
+        self.assertFalse(path.exists())
+        self.assertTrue(graph.is_file())
+
     def test_both_hosts_launch_and_remove_independently(self):
         self.installer("install", "claude")
         self.installer("install", "kiro")
         memory = self.project / ".ns-egraph/graphs"
         graph = memory / "greenhouse.json"
         shutil.copyfile(ROOT / "examples/greenhouse.json", graph)
+        (self.project / ".ns-egraph" / "config.json").write_text(json.dumps({"recall_mode": "excerpt"}),
+                                                                encoding="utf-8")
         settings = json.loads((self.project / ".claude/settings.local.json").read_bytes())
         claude = settings["hooks"]["UserPromptSubmit"][0]["hooks"][0]["command"]
         kiro_path = self.project / ".kiro/hooks/ns-egraph.json"
@@ -97,6 +168,50 @@ class TestInstall(unittest.TestCase):
                 self.assertEqual(path.read_bytes(), once)
                 self.installer("remove", "kiro")
                 self.assertEqual(json.loads(path.read_bytes()), original)
+
+    def test_opencode_installs_project_plugin_and_recalls_saved_graph(self):
+        unrelated = self.project / ".opencode/plugins/other.js"
+        unrelated.parent.mkdir(parents=True)
+        unrelated.write_text("// Existing plugin\n", encoding="utf-8")
+        self.installer("install", "opencode")
+        plugin = self.project / ".opencode/plugins/ns-egraph/index.js"
+        installed = plugin.read_bytes()
+        self.installer("install", "opencode")
+        self.assertEqual(plugin.read_bytes(), installed)
+
+        memory = self.project / ".ns-egraph"
+        graph = memory / "graphs/greenhouse.json"
+        shutil.copyfile(ROOT / "examples/greenhouse.json", graph)
+        self.write_json(".ns-egraph/config.json", {"recall_mode": "excerpt"})
+        event = {"session_id": "ses_example", "prompt": "heat"}
+        result = subprocess.run(
+            [sys.executable, "-B", memory / "tool/integrations", "opencode"],
+            input=json.dumps(event), cwd=self.project / ".opencode", text=True, capture_output=True, check=True,
+        )
+        self.assertIn("greenhouse.json#h-5@2", result.stdout)
+
+        plugin.write_bytes(installed + b"\n// Local edit\n")
+        self.assertIn("local edits", self.installer("remove", "opencode", ok=False).stderr)
+        plugin.write_bytes(installed)
+        self.installer("remove", "opencode")
+        self.assertFalse(plugin.exists())
+        self.assertEqual(unrelated.read_text(encoding="utf-8"), "// Existing plugin\n")
+        self.assertTrue(graph.is_file())
+
+    @unittest.skipUnless(shutil.which("node"), "requires Node.js to run the OpenCode plugin")
+    def test_opencode_plugin_checkpoints_turns_and_compaction(self):
+        self.installer("install", "opencode")
+        graphs = self.project / ".ns-egraph/graphs"
+        shutil.copyfile(ROOT / "examples/greenhouse.json", graphs / "greenhouse.json")
+        self.write_json(".opencode/package.json", {"type": "module"})
+        result = subprocess.run(["node", ROOT / "tests/opencode.mjs"], cwd=self.project,
+                                text=True, capture_output=True, timeout=20)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        for session in ("completed", "failed", "interrupted", "compact"):
+            with self.subTest(session=session):
+                self.assertEqual(read_checkpoint(graphs, session),
+                                 {"graph": "greenhouse.json", "next": None, "done": False})
+        self.assertFalse((graphs.parent / "sessions/foreign.json").exists())
 
     def test_remove_refuses_edited_steering_and_keeps_hooks(self):
         self.installer("install", "kiro")

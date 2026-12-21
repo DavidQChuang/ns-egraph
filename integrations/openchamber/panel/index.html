@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Exploration Graphs</title>
+  <style>
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      padding: 12px;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: var(--oc-bg, Canvas);
+      color: var(--oc-fg, CanvasText);
+      font-family: var(--oc-font, system-ui);
+      font-size: var(--oc-font-size, 13px);
+    }
+    .controls {
+      display: flex;
+      align-items: end;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    label { display: grid; gap: 4px; }
+    label:first-child { flex: 1 1 105px; min-width: 0; }
+    select, button {
+      min-width: 0;
+      min-height: 28px;
+      padding: 3px 6px;
+      border: 1px solid var(--oc-border, GrayText);
+      border-radius: var(--oc-radius, 4px);
+      background: var(--oc-elevated, Canvas);
+      color: inherit;
+      font: inherit;
+    }
+    select { width: 100%; text-overflow: ellipsis; }
+    button:not(:disabled):hover { background: var(--oc-hover, ButtonFace); }
+    :focus-visible { outline: 2px solid var(--oc-focus, Highlight); outline-offset: 2px; }
+    #status { margin: 0; overflow-wrap: anywhere; }
+    #status:empty { display: none; }
+    pre {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      margin: 0;
+      padding: 8px;
+      border: 1px solid var(--oc-border, GrayText);
+      border-radius: var(--oc-radius, 4px);
+      font-family: var(--oc-mono, monospace);
+      font-size: 0.92em;
+    }
+  </style>
+  <script src="./main.js" defer></script>
+</head>
+<body>
+  <div class="controls">
+    <label>Graph <select id="graph" disabled></select></label>
+    <label>Format
+      <select id="format">
+        <option value="json">Raw JSON</option>
+        <option value="mmd">MMD</option>
+      </select>
+    </label>
+    <button id="refresh" type="button" disabled>Refresh</button>
+  </div>
+  <p id="status" role="status">Connecting to OpenChamber…</p>
+  <pre id="output" tabindex="0" aria-label="Graph source" hidden></pre>
+</body>
+</html>
