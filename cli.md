@@ -22,9 +22,9 @@ python3 recall.py --help
 ## Install or remove host integration
 
 ```text
-python3 install.py install claude|codex|kiro [--project PATH] [--semantic]
+python3 install.py install claude|codex|kiro|opencode [--project PATH] [--semantic]
 python3 install.py install kiro [--project PATH] [--kiro-agent PROFILE] [--semantic]
-python3 install.py remove claude|codex|kiro [--project PATH]
+python3 install.py remove claude|codex|kiro|opencode [--project PATH]
 ```
 
 The project defaults to the current directory. Pass `--kiro-agent` to merge hooks into an existing JSON profile under the project's `.kiro/agents/`. Prepare the installed tool's virtual environment and model cache before adding `--semantic`. The installer remembers which profile to update when you remove the integration. [Host setup](README.md#automatic-recall-in-agent-hosts)
@@ -274,7 +274,7 @@ recall.py resume DIRECTORY [--session NAME]
 
 Checkpoints store one graph pointer and an optional next item per session in that directory. Pass a graph filename relative to `DIRECTORY`. The next item must be `open`, `running`, `blocked`, or `needs_review`. A blocked item should explain what is needed to unblock it. Omitting `--next` allows `resume` to choose from the graph's current frontier. It also uses the frontier if the saved item is resolved.
 
-Use one session key consistently. The default comes from `NS_EGRAPH_SESSION` when set and is otherwise `manual`. Claude Code's adapter supplies that variable. In Kiro, pass the available `KIRO_SESSION_ID` explicitly with `--session`, or choose a stable task name for manual resumption. Saving a checkpoint for another graph under the same key replaces that session's pointer. Use `--done` to close a finished checkpoint. Its graph remains searchable.
+Use one session key consistently. The default comes from `NS_EGRAPH_SESSION` when set and is otherwise `manual`. Claude Code's adapter supplies that variable. Pass `--session` explicitly in Kiro using `KIRO_SESSION_ID` or in OpenCode using the session ID from the plugin's guidance. Choose a stable task name for manual resumption. Saving a checkpoint for another graph under the same key replaces that session's pointer. Use `--done` to close a finished checkpoint. Its graph remains searchable.
 
 In a Codex shell, pass `--session "${CODEX_SESSION_ID:-$CODEX_THREAD_ID}"` to use the same session as the hooks. Codex saves automatically at the end of a turn and before compaction. Save an explicit `--next` to pin a particular unresolved item.
 

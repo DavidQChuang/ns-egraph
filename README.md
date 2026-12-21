@@ -166,15 +166,17 @@ Run the installer from the checkout and select the target project. Use the same 
 python3 install.py install claude --project /path/to/project
 python3 install.py install codex --project /path/to/project
 python3 install.py install kiro --project /path/to/project
+python3 install.py install opencode --project /path/to/project
 ```
 
-Each command sets up one host. The installer copies the CLI and guide to `.ns-egraph/tool/` and creates `.ns-egraph/graphs/`. The hooks find that graph directory beside the installed tool. In a new memory directory, an internal Git ignore file keeps local graph data out of commits.
+Each command sets up one host. The installer copies the CLI and guide to `.ns-egraph/tool/` and creates `.ns-egraph/graphs/`. The integrations find that graph directory beside the installed tool. In a new memory directory, an internal Git ignore file keeps local graph data out of commits.
 
 | Host | Project configuration |
 | --- | --- |
 | Claude Code | Hooks are merged into `.claude/settings.local.json`. Agent guidance is installed at `.claude/rules/ns-egraph.md`. |
 | Codex | Hooks are merged into `.codex/hooks.json`. The [project skill](https://developers.openai.com/codex/skills/) is installed at `.agents/skills/ns-egraph/SKILL.md`. Existing `AGENTS.md` files stay unchanged. |
 | Kiro | Hooks are installed at `.kiro/hooks/ns-egraph.json`. Auto-included guidance is installed at `.kiro/steering/ns-egraph.md`. |
+| OpenCode 2 | The [project plugin](https://opencode.ai/docs/plugins/) at `.opencode/plugins/ns-egraph/index.js` adds guidance and recall to the model's context and supplies the session ID for checkpoint commands. |
 
 Restart or reopen the project in the host so it loads the hooks. On a match, prompts receive a short menu of graph titles by default or an excerpt in [excerpt mode](cli.md#menu-and-questions). A bare `continue` or `resume` checks the active session's checkpoint. Recall context fits within 5,000 characters. [Claude Code hooks](https://code.claude.com/docs/en/hooks) · [Kiro hooks](https://kiro.dev/docs/hooks/) · [Kiro steering](https://kiro.dev/docs/steering/)
 
@@ -192,7 +194,7 @@ Kiro post-compaction recovery uses the `PostCompact` trigger in the IDE and CLI 
 
 ### Enable semantic recall in a host
 
-Start with a regular install. Set `"recall_mode": "excerpt"` in `.ns-egraph/config.json` to use semantic fallback on a text miss. Add at least one graph, then prepare the installed tool's virtual environment and model cache. This example enables semantic recall for Claude Code. Substitute `codex` or `kiro` for those hosts.
+Start with a regular install. Set `"recall_mode": "excerpt"` in `.ns-egraph/config.json` to use semantic fallback on a text miss. Add at least one graph, then prepare the installed tool's virtual environment and model cache. This example enables semantic recall for Claude Code. Substitute `codex`, `kiro`, or `opencode` for those hosts.
 
 ```sh
 project=/path/to/project
@@ -209,6 +211,7 @@ python3 install.py install claude --project "$project" --semantic
 python3 install.py remove claude --project /path/to/project
 python3 install.py remove codex --project /path/to/project
 python3 install.py remove kiro --project /path/to/project
+python3 install.py remove opencode --project /path/to/project
 ```
 
 Removal unregisters that host's hooks and guidance. The saved graphs, checkpoints, and shared CLI remain available for manual use. A file at a managed guidance or hook path with local edits is reported before changes are applied.

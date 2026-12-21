@@ -167,6 +167,35 @@ class TestInstall(unittest.TestCase):
                 self.installer("remove", "kiro")
                 self.assertEqual(json.loads(path.read_bytes()), original)
 
+    def test_opencode_installs_project_plugin_and_recalls_saved_graph(self):
+        unrelated = self.project / ".opencode/plugins/other.js"
+        unrelated.parent.mkdir(parents=True)
+        unrelated.write_text("// Existing plugin\n", encoding="utf-8")
+        self.installer("install", "opencode")
+        plugin = self.project / ".opencode/plugins/ns-egraph/index.js"
+        installed = plugin.read_bytes()
+        self.installer("install", "opencode")
+        self.assertEqual(plugin.read_bytes(), installed)
+
+        memory = self.project / ".ns-egraph"
+        graph = memory / "graphs/greenhouse.json"
+        shutil.copyfile(ROOT / "examples/greenhouse.json", graph)
+        self.write_json(".ns-egraph/config.json", {"recall_mode": "excerpt"})
+        event = {"session_id": "ses_example", "prompt": "heat"}
+        result = subprocess.run(
+            [sys.executable, "-B", memory / "tool/integrations", "opencode"],
+            input=json.dumps(event), cwd=self.project / ".opencode", text=True, capture_output=True, check=True,
+        )
+        self.assertIn("greenhouse.json#h-5@2", result.stdout)
+
+        plugin.write_bytes(installed + b"\n// Local edit\n")
+        self.assertIn("local edits", self.installer("remove", "opencode", ok=False).stderr)
+        plugin.write_bytes(installed)
+        self.installer("remove", "opencode")
+        self.assertFalse(plugin.exists())
+        self.assertEqual(unrelated.read_text(encoding="utf-8"), "// Existing plugin\n")
+        self.assertTrue(graph.is_file())
+
     def test_remove_refuses_edited_steering_and_keeps_hooks(self):
         self.installer("install", "kiro")
         path = self.project / ".kiro/steering/ns-egraph.md"
