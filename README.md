@@ -164,17 +164,23 @@ Run the installer from the checkout and select the target project. Use the same 
 
 ```sh
 python3 install.py install claude --project /path/to/project
+python3 install.py install codex --project /path/to/project
 python3 install.py install kiro --project /path/to/project
 ```
 
-Each command sets up one host. The installer copies the CLI and guide to `.ns-egraph/tool/` and creates `.ns-egraph/graphs/`. Both hooks find that graph directory beside the installed tool. In a new memory directory, an internal Git ignore file keeps local graph data out of commits.
+Each command sets up one host. The installer copies the CLI and guide to `.ns-egraph/tool/` and creates `.ns-egraph/graphs/`. The hooks find that graph directory beside the installed tool. In a new memory directory, an internal Git ignore file keeps local graph data out of commits.
 
 | Host | Project configuration |
 | --- | --- |
 | Claude Code | Hooks are merged into `.claude/settings.local.json`. Agent guidance is installed at `.claude/rules/ns-egraph.md`. |
+| Codex | Hooks are merged into `.codex/hooks.json`. The [project skill](https://developers.openai.com/codex/skills/) is installed at `.agents/skills/ns-egraph/SKILL.md`. Existing `AGENTS.md` files stay unchanged. |
 | Kiro | Hooks are installed at `.kiro/hooks/ns-egraph.json`. Auto-included guidance is installed at `.kiro/steering/ns-egraph.md`. |
 
-Restart or reopen the project in the host so it loads the hooks. New prompts receive a short excerpt on a match. A bare `continue` or `resume` checks the active session's checkpoint. The wrapper identifies text recall, semantic recall, or checkpoint restoration and fits within 5,000 characters. [Claude Code hooks](https://code.claude.com/docs/en/hooks) · [Kiro hooks](https://kiro.dev/docs/hooks/) · [Kiro steering](https://kiro.dev/docs/steering/)
+Restart or reopen the project in the host so it loads the hooks. On a match, prompts receive a short menu of graph titles by default or an excerpt in [excerpt mode](cli.md#menu-and-questions). A bare `continue` or `resume` checks the active session's checkpoint. Recall context fits within 5,000 characters. [Claude Code hooks](https://code.claude.com/docs/en/hooks) · [Kiro hooks](https://kiro.dev/docs/hooks/) · [Kiro steering](https://kiro.dev/docs/steering/)
+
+For local Codex, install at the repository root. Open the trusted project and use `/hooks` to review and trust the [Codex hooks](https://developers.openai.com/codex/hooks/). Repeat the review if the commands change. On macOS and Linux, you can start Codex in a Git subdirectory. On Windows or outside Git, start it at the project root.
+
+Codex runs recall on `UserPromptSubmit` and saves a checkpoint on `Stop` and `PreCompact` when the session has a matching or recently changed graph. On resume or after compaction, `SessionStart` restores the session's open checkpoint. See the [CLI guide](cli.md) to save an explicit next item or mark the task done.
 
 To register Kiro hooks with one existing workspace agent profile, select it during installation. The installer adds the steering file to that profile's resources and remembers the profile for removal.
 
@@ -186,7 +192,7 @@ Kiro post-compaction recovery uses the `PostCompact` trigger in the IDE and CLI 
 
 ### Enable semantic recall in a host
 
-Start with a regular install. Add at least one graph, then prepare the installed tool's virtual environment and model cache. This example enables semantic recall for Claude Code. Use `kiro` to enable it for Kiro.
+Start with a regular install. Set `"recall_mode": "excerpt"` in `.ns-egraph/config.json` to use semantic fallback on a text miss. Add at least one graph, then prepare the installed tool's virtual environment and model cache. This example enables semantic recall for Claude Code. Substitute `codex` or `kiro` for those hosts.
 
 ```sh
 project=/path/to/project
@@ -201,6 +207,7 @@ python3 install.py install claude --project "$project" --semantic
 
 ```sh
 python3 install.py remove claude --project /path/to/project
+python3 install.py remove codex --project /path/to/project
 python3 install.py remove kiro --project /path/to/project
 ```
 
@@ -210,7 +217,7 @@ Run the complete offline suite in `tests/` from the repository root with `python
 
 ## Synthetic evaluations
 
-The [development set](evals/cases.json) has 19 recall cases and four checkpoint cases across three fictional graphs. It checks whether an excerpt contains the expected revision-linked evidence, whether stale conclusions are flagged, whether a miss stays silent, and whether each hook restores the correct session. The runner builds the graphs and checkpoints in a temporary directory. [Evaluation design reference](https://huggingface.co/blog/agentic-evals)
+The [development set](evals/cases.json) has 19 recall cases and five checkpoint cases across three fictional graphs. It checks whether an excerpt contains the expected revision-linked evidence, whether stale conclusions are flagged, whether a miss stays silent, and whether each hook restores the correct session. The runner builds the graphs and checkpoints in a temporary directory. [Evaluation design reference](https://huggingface.co/blog/agentic-evals)
 
 Run the lexical baseline from the repository root. Use `--output` to save the prompts or hook events, expected results, actual output, and timings for inspection.
 

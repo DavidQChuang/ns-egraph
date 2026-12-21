@@ -50,6 +50,73 @@ class TestInstall(unittest.TestCase):
         self.assertEqual(json.loads(path.read_bytes()), original)
         self.assertFalse((self.project / ".claude/rules/ns-egraph.md").exists())
 
+    def test_codex_merge_reinstall_and_remove_preserve_project_settings(self):
+        original = {
+            "description": "Project automation",
+            "hooks": {"SessionStart": [{"matcher": "startup", "hooks": [
+                {"type": "command", "command": "echo custom"},
+            ]}]},
+        }
+        path = self.write_json(".codex/hooks.json", original)
+        agents = self.project / "AGENTS.md"
+        agents.write_text("Project instructions\n", encoding="utf-8")
+        self.installer("install", "codex")
+        installed = path.read_bytes()
+        self.installer("install", "codex")
+        self.assertEqual(path.read_bytes(), installed)
+        hooks = json.loads(installed)["hooks"]
+        self.assertEqual(len(hooks["SessionStart"]), 2)
+        self.assertEqual(hooks["SessionStart"][0], original["hooks"]["SessionStart"][0])
+        skill = self.project / ".agents/skills/ns-egraph/SKILL.md"
+        self.assertIn("CODEX_SESSION_ID", skill.read_text(encoding="utf-8"))
+
+        self.installer("remove", "codex")
+        self.installer("remove", "codex")
+        self.assertEqual(json.loads(path.read_bytes()), original)
+        self.assertFalse(skill.exists())
+        self.assertEqual(agents.read_text(encoding="utf-8"), "Project instructions\n")
+
+    @unittest.skipUnless(os.name == "posix" and shutil.which("git"), "requires Git and a POSIX shell")
+    def test_codex_hooks_run_from_a_repository_subdirectory(self):
+        subprocess.run(["git", "init", "-q"], cwd=self.project, check=True)
+        self.installer("install", "codex")
+        path = self.project / ".codex/hooks.json"
+        settings = json.loads(path.read_bytes())
+        self.assertEqual(settings, json.loads((ROOT / "integrations/codex/hooks.json").read_bytes()))
+        graph = self.project / ".ns-egraph/graphs/greenhouse.json"
+        shutil.copyfile(ROOT / "examples/greenhouse.json", graph)
+        nested = self.project / "nested"
+        nested.mkdir()
+        event = {"hook_event_name": "UserPromptSubmit", "session_id": "alpha",
+                 "prompt": "Do seedlings recover after watering?"}
+
+        def recall():
+            hooks = json.loads(path.read_bytes())["hooks"]
+            command = hooks["UserPromptSubmit"][0]["hooks"][0]["command"]
+            result = subprocess.run(command, shell=True, cwd=nested, input=json.dumps(event),
+                                    text=True, capture_output=True, check=True)
+            return json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
+
+        self.assertIn("greenhouse.json#q-11", recall())
+
+        self.installer("install", "codex", "--semantic", ok=False)
+        self.assertEqual(json.loads(path.read_bytes()), settings)
+        python = self.project / ".ns-egraph/tool/.venv/bin/python"
+        python.parent.mkdir(parents=True)
+        python.symlink_to(sys.executable)
+        self.installer("install", "codex", "--semantic")
+        for groups in json.loads(path.read_bytes())["hooks"].values():
+            self.assertEqual(len(groups), 1)
+            command = groups[0]["hooks"][0]["command"]
+            self.assertIn(".venv/bin/python", command)
+            self.assertIn("--semantic", command)
+        self.write_json(".ns-egraph/config.json", {"recall_mode": "excerpt"})
+        event["prompt"] = "heat"
+        self.assertIn("greenhouse.json#h-5@2", recall())
+        self.installer("remove", "codex")
+        self.assertFalse(path.exists())
+        self.assertTrue(graph.is_file())
+
     def test_both_hosts_launch_and_remove_independently(self):
         self.installer("install", "claude")
         self.installer("install", "kiro")

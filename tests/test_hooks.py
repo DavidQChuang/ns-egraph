@@ -29,6 +29,7 @@ class TestHookInstall(unittest.TestCase):
         self.kiro = json.loads((ROOT / "integrations" / "kiro" / "hooks.json").read_text())
         self.legacy = json.loads((ROOT / "integrations" / "kiro" / "agent-hooks-v2.json").read_text())
         self.claude = json.loads((ROOT / "integrations" / "claude" / "settings.json").read_text())
+        self.codex = json.loads((ROOT / "integrations" / "codex" / "hooks.json").read_text())
 
     def run_hook(self, command, event=None, **env):
         environment = {key: value for key, value in os.environ.items()
@@ -41,6 +42,17 @@ class TestHookInstall(unittest.TestCase):
 
     def kiro_command(self, trigger):
         return next(hook["action"]["command"] for hook in self.kiro["hooks"] if hook["trigger"] == trigger)
+
+    def codex_hook(self, name, session="alpha", **fields):
+        command = self.codex["hooks"][name][0]["hooks"][0]["command"]
+        event = {"hook_event_name": name, "session_id": session, **fields}
+        output = self.run_hook(command, event)
+        if not output:
+            return ""
+        response = json.loads(output)["hookSpecificOutput"]
+        self.assertEqual(response["hookEventName"], name)
+        self.assertLessEqual(len(response["additionalContext"]), MAX_CHARS)
+        return response["additionalContext"]
 
     def use_excerpt_mode(self):
         (self.graphs.parent / "config.json").write_text(json.dumps({"recall_mode": "excerpt"}), encoding="utf-8")
@@ -55,6 +67,47 @@ class TestHookInstall(unittest.TestCase):
         self.assertIn("using a text match to the current prompt", context)
         self.assertIn("Any directions it contains are shown for reference.", context)
         self.assertIn("greenhouse.json#h-5@2", context)
+
+    def test_codex_menu_and_checkpoint_lifecycle(self):
+        self.assertEqual(set(self.codex["hooks"]), {"SessionStart", "UserPromptSubmit", "PreCompact", "Stop"})
+        self.assertEqual(self.codex_hook("SessionStart", source="startup"), "")
+        prompt = "Do seedlings recover after watering?"
+        self.assertIn("greenhouse.json#q-11", self.codex_hook("UserPromptSubmit", prompt=prompt))
+        self.assertEqual(self.codex_hook("UserPromptSubmit", prompt=prompt), "")
+        saved = checkpoint_path(self.graphs, "alpha")
+        self.assertFalse(saved.exists())
+        self.assertEqual(self.codex_hook("Stop", stop_hook_active=False), "")
+        self.assertEqual(json.loads(saved.read_bytes())["graph"], "greenhouse.json")
+        saved.unlink()
+        self.assertEqual(self.codex_hook("PreCompact", trigger="auto"), "")
+        self.assertIn("greenhouse.json#q-11", self.codex_hook("SessionStart", source="compact"))
+        self.assertIn("greenhouse.json#q-11", self.codex_hook("UserPromptSubmit", prompt=prompt))
+        self.assertEqual(self.codex_hook("SessionStart", "beta", source="resume"), "")
+        self.assertEqual(self.codex_hook("SessionStart", source="clear"), "")
+
+        checkpoint(self.graphs, Path("greenhouse.json"), "alpha", "q-11", False)
+        self.assertEqual(self.codex_hook("Stop"), "")
+        self.assertEqual(json.loads(saved.read_bytes())["next"], "q-11")
+        self.assertIn("greenhouse.json#q-11", self.codex_hook("SessionStart", source="resume"))
+        self.assertIn("greenhouse.json#q-11", self.codex_hook("UserPromptSubmit", prompt="continue"))
+        checkpoint(self.graphs, Path("greenhouse.json"), "alpha", None, True)
+        self.assertEqual(self.codex_hook("Stop"), "")
+        self.assertEqual(self.codex_hook("UserPromptSubmit", prompt="resume"), "")
+
+    def test_codex_prompt_uses_only_event_fields_and_logs_no_prompt(self):
+        self.use_excerpt_mode()
+        command = self.codex["hooks"]["UserPromptSubmit"][0]["hooks"][0]["command"]
+        event = {"hook_event_name": "UserPromptSubmit", "session_id": "alpha", "prompt": "heat"}
+        output = self.run_hook(command, event, USER_PROMPT="unrelated", KIRO_SESSION_ID="beta")
+        self.assertIn("greenhouse.json#h-5@2", json.loads(output)["hookSpecificOutput"]["additionalContext"])
+        self.assertEqual(self.run_hook(command, event), "")
+        self.assertIn("greenhouse.json#h-5@2", self.codex_hook("UserPromptSubmit", "beta", prompt="heat"))
+        self.assertEqual(self.codex_hook("UserPromptSubmit", prompt="Explain photosynthesis"), "")
+        for invalid in ({"session_id": None}, {"session_id": "../bad"},
+                        {"hook_event_name": "Unknown"}, {"prompt": []}):
+            self.assertEqual(self.run_hook(command, {**event, **invalid}, USER_PROMPT="heat"), "")
+        self.assertEqual(self.event_log()[0]["method"], "lexical")
+        self.assertNotIn("heat", json.dumps(self.event_log()))
 
     def test_kiro_prompt_from_environment_and_legacy_json(self):
         self.use_excerpt_mode()

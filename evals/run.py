@@ -12,10 +12,11 @@ from time import perf_counter
 from egraph import GraphError
 from evals.fixtures import prepare
 from integrations.claude.hook import context as claude_context
+from integrations.codex.hook import context as codex_context
 from integrations.kiro.hook import context as kiro_context
 from recall import build_index, retrieve
 
-HOSTS = {"claude": claude_context, "kiro": kiro_context}
+HOSTS = {"claude": claude_context, "codex": codex_context, "kiro": kiro_context}
 CASES = Path(__file__).with_name("cases.json")
 
 
@@ -41,7 +42,7 @@ def rollout(root: Path, case: dict, mode: str) -> dict:
     if "host" in case:
         host = case["host"]
         output = HOSTS[host](root, case["event"])
-        if host == "claude" and output:
+        if host in {"claude", "codex"} and output:
             output = json.loads(output)["hookSpecificOutput"]["additionalContext"]
         method = "checkpoint" if output else ""
     else:
@@ -83,7 +84,8 @@ def main() -> int:
     backend = None
     try:
         with TemporaryDirectory(prefix="ns-egraph-evals-") as directory:
-            root = Path(directory)
+            root = Path(directory) / "graphs"
+            root.mkdir()
             prepare(root)
             traces = [rollout(root, case, "lexical") for case in retrieval]
             if args.model_cache:
