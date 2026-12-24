@@ -1,32 +1,41 @@
 # ns-egraph
 
-Track a bounded investigation in one local JSON file. Each question, hypothesis, source, observation, and claim has its own ID. Evidence links pin revisions so a reader can reconstruct why a goal was accepted. The CLI ranks open work, checks stop conditions, and renders Mermaid.
+Track an investigation in one local JSON file. Link questions to work, observations, and sources so you can see why a decision was made. Evidence links pin specific revisions. If the evidence changes, you can see which conclusions need another look.
 
-Copy `egraph.py` anywhere with Python 3.10+ and run it directly. It uses only the standard library. A graph path is relative to the caller's working directory unless you give an absolute path.
+The core CLI runs on **Python 3.10+** with only the standard library. Copy `egraph.py` anywhere to work with a single graph, or use the full checkout for recall and agent integrations. See the [CLI guide](cli.md) for the complete workflow and command reference.
 
-See the [agent CLI guide](cli.md) for the investigation workflow, command syntax, and checkpoint behavior.
+## Table of contents
 
-## Try a session
+- [Quick start](#quick-start)
+  - [Using the CLI in scripts](#using-the-cli-in-scripts)
+- [Investigation board](#investigation-board)
+- [Recall and resume](#recall-and-resume)
+- [Automatic recall in agent hosts](#automatic-recall-in-agent-hosts)
+  - [Recall modes](#recall-modes)
+- [Optional semantic recall](#optional-semantic-recall)
+- [Browse graphs in OpenChamber](#browse-graphs-in-openchamber)
+- [Tests and evaluations](#tests-and-evaluations)
 
-Run these commands in a directory with `egraph.py`, starting with a new graph file. Each write prints the assigned ID or revision. The example IDs apply to this sequence.
+## Quick start
+
+Run this example from the repository root. It creates a temporary graph, answers a question from a fictional timetable, and records the evidence behind the decision.
 
 ```sh
-python3 egraph.py sample.json --actor sam init --title "Delivery schedule" --origin "Which day is the next delivery?"
-python3 egraph.py sample.json add goal --title "Establish the delivery day"
-python3 egraph.py sample.json add question --title "What does the timetable say?" --from goal-2 --refs order-42
-python3 egraph.py sample.json frontier
-python3 egraph.py sample.json add source --title "Depot timetable"
-python3 egraph.py sample.json add observation --title "Friday delivery" --quote "Next delivery: Friday" --cites src-4
-python3 egraph.py sample.json link answers obs-5 q-3
-python3 egraph.py sample.json state q-3 answered
-python3 egraph.py sample.json link supports obs-5 goal-2
-python3 egraph.py sample.json accept goal-2 --edges e5 --rationale "The timetable gives an explicit day."
-python3 egraph.py sample.json validate
-python3 egraph.py sample.json overview
-python3 egraph.py sample.json render > sample.mmd
+graph="$(mktemp -d)/delivery.json"
+python3 egraph.py "$graph" --actor sam init --title "Delivery schedule" --origin "Which day is the next delivery?"
+python3 egraph.py "$graph" add goal --title "Establish the delivery day"
+python3 egraph.py "$graph" add question --title "What does the timetable say?" --from goal-2
+python3 egraph.py "$graph" add source --title "Depot timetable"
+python3 egraph.py "$graph" add observation --title "Friday delivery" --quote "Next delivery: Friday" --cites src-4
+python3 egraph.py "$graph" link answers obs-5 q-3
+python3 egraph.py "$graph" state q-3 answered
+python3 egraph.py "$graph" link supports obs-5 goal-2
+python3 egraph.py "$graph" accept goal-2 --edges e5 --rationale "The timetable gives an explicit day."
+python3 egraph.py "$graph" validate
+python3 egraph.py "$graph" render
 ```
 
-The sample produces this top-down graph in `sample.mmd`. The origin node shows the original request and who recorded it.
+`render` prints the graph as Mermaid. The same observation answers the question and supports the decision.
 
 ```mermaid
 flowchart TD
@@ -44,78 +53,37 @@ flowchart TD
   obs_5 -->|supports| goal_2
 ```
 
-Here the quote represents a sample input. In actual use, save or identify the underlying source. To see how a correction affects the decision, run `python3 egraph.py sample.json retract obs-5 --reason "Timetable superseded"`, then inspect `overview` again. The goal now needs review.
-
-## Larger example
-
-In this fictional greenhouse investigation, the east bed wilted while the west bed did not. A paired measurement supports low soil moisture and rules out heat alone for that comparison. The gardener chooses watering as the first intervention and leaves a follow-up question open to see whether the seedlings recover. The graph records a decision from the available evidence. Recovery still needs to be measured. Validation also warns that the evidence comes from a single unverified source and that the moisture hypothesis needs a test that could disconfirm it.
-
-Explore the saved [graph](examples/greenhouse.json) and its [sample observations](examples/greenhouse-notes.md) from the project directory.
+What if the depot replaces the timetable? Retract the observation and inspect the goal. Its state changes from `met` to `needs_review`.
 
 ```sh
-python3 egraph.py examples/greenhouse.json validate
-python3 egraph.py examples/greenhouse.json overview
-python3 egraph.py examples/greenhouse.json frontier
-python3 egraph.py examples/greenhouse.json render
+python3 egraph.py "$graph" retract obs-5 --reason "Timetable superseded"
+python3 egraph.py "$graph" overview
 ```
 
-```mermaid
-flowchart TD
-  classDef origin stroke-width:3px
-  origin_1(["Why did seedlings wilt in the east bed?<br/>Origin · recorded by gardener"])
-  class origin_1 origin
-  goal_2{{"Choose the first intervention<br/>Goal · met"}}
-  q_3[/"What changed before the wilting?<br/>Question · answered"/]
-  h_4[\"The east bed received too little water<br/>Hypothesis · supported"\]
-  h_5[\"Heat alone explains the wilting<br/>Hypothesis · refuted"\]
-  w_6["Compare east and west beds<br/>Work · done"]
-  src_7[("Paired observations at noon<br/>Source · unverified")]
-  obs_8("East soil was drier than west soil<br/>Observation · active")
-  obs_9("Both beds had the same temperature<br/>Observation · active")
-  c_10[["Watering is the better first intervention<br/>Claim · active"]]
-  q_11[/"Do seedlings recover after watering?<br/>Question · open"/]
-  w_12["Check the beds again tomorrow<br/>Work · open"]
-  origin_1 -->|spawns| goal_2
-  goal_2 -->|derives| q_3
-  q_3 -->|derives| h_4
-  q_3 -->|derives| h_5
-  q_3 -->|derives| w_6
-  w_6 -->|yields| src_7
-  w_6 -->|yields| obs_8
-  obs_8 -->|cites| src_7
-  w_6 -->|yields| obs_9
-  obs_9 -->|cites| src_7
-  obs_8 -->|answers| q_3
-  obs_9 -->|answers| q_3
-  obs_8 -->|supports| h_4
-  obs_9 -->|refutes| h_5
-  obs_8 -->|supports| c_10
-  obs_9 -->|supports| c_10
-  c_10 -->|supports| goal_2
-  c_10 -->|derives| q_11
-  q_11 -->|derives| w_12
-  style h_5 stroke-dasharray: 5 5
+### Using the CLI in scripts
+
+- Use the IDs returned by each write. IDs are local to a graph, and the example assumes a fresh file. Pass `--actor NAME` before a command to attribute a write.
+- **Keep one writer per graph.** Concurrent writes can overwrite each other. Graphs use the `ns-egraph/1` JSON format.
+- Verify sources independently and record the verdict with [`verify-source`](cli.md#verify-source-and-accept). A graph can pass validation with warnings about unverified sources.
+- In Python, import `Graph` from `egraph`. Use `Graph.new(title, origin)` or `Graph.load(path)`, then `graph.save(path)` with a `pathlib.Path`. Discard the in-memory copy after a failed mutation.
+
+## Investigation board
+
+Each question becomes a card. Its links determine whether work can start, what's blocking it, and whether an answer needs review. In the [duplicate receipts example](examples/receipt-investigation/README.md), the agent finished tracing the retry, but a reviewer still needs to check the delivery logs.
+
+```sh
+graph=examples/receipt-investigation/receipts.json
+python3 egraph.py "$graph" board
+python3 egraph.py "$graph" next
+python3 egraph.py "$graph" issue q-4 --json
+python3 egraph.py "$graph" changes --since 30
 ```
 
-## Use with agents or scripts
-
-- Set `--actor NAME` before the command on each write to attribute it. The default is `user`. Pass domain metadata as a JSON object with `--payload`. References supplied with `--refs` are opaque external IDs.
-- Run `python3 egraph.py --help` for the command list or `python3 egraph.py sample.json add --help` for command options. Read commands emit JSON except for `render`, which writes Mermaid. Validation exits 1 for graph errors and 0 when it passes, including with warnings.
-- For Python callers, import `Graph` from `egraph`. Use `Graph.new(title, origin)` or `Graph.load(Path(...))`, apply operations, and call `save(Path(...))` to persist. After a failed mutation, discard the in-memory working copy before saving.
-- Use a single writer per graph. Each CLI write replaces the file atomically, but overlapping read-modify-write operations can lose updates. Node IDs are scoped to their graph.
-- `verify-source` records an external verification verdict and a report reference. The caller verifies the artifact. After rejecting a source, review its cited observations and retract affected evidence to reopen dependent accepted goals.
-
-## File format
-
-Graphs use the `ns-egraph/1` JSON format.
+These [read-only commands](cli.md#investigation-board) show the board, pick an actionable question, inspect its links, and compare revisions. All four accept `--json`.
 
 ## Recall and resume
 
-Use a flat directory of graph JSON files for each project. Recall looks for exact graph and node references, aliases and external IDs, or a match on at least two distinctive title words. It expands the best match through up to two typed links. Output is capped at three entries and 5,000 characters. Each entry includes the node revision so you can check the underlying record. A miss prints nothing.
-
-Direct counterevidence has priority for the third entry. When the first linked record cites a source two hops away, recall can show that source ahead of a one-hop planning link.
-
-A graph name in the prompt boosts matches from that graph. To retrieve its open work by name alone, explicitly ask for the graph, as in `Continue the greenhouse investigation` or `Show greenhouse.json`.
+`recall.py` searches graph files directly inside a directory. In the [greenhouse investigation](examples/greenhouse.json), the [observations](examples/greenhouse-notes.md) support watering the east bed first. Whether the seedlings recover is still open.
 
 ```sh
 python3 recall.py recall examples "Did we rule out heat in the east bed?"
@@ -123,9 +91,9 @@ python3 recall.py recall examples "greenhouse.json#obs-9"
 python3 recall.py recall examples "Explain photosynthesis"
 ```
 
-To make an otherwise hard-to-match concept discoverable, give a node a short, unambiguous alias in its payload, such as `{"aliases":["heat"]}` in the greenhouse graph. Recall flags conclusions for review when their evidence is stale or their source was rejected. Use the graph itself to verify a conclusion before relying on it.
+Recall matches exact references, aliases, external IDs, or distinctive title words. It follows evidence links and returns up to three revision-linked records within 5,000 characters. The last query has no match and prints nothing. Check flagged conclusions against their sources before relying on them.
 
-Save a checkpoint when you have a durable decision, blocker, or next step. Checkpoints store a graph pointer and an unresolved node ID. Graph edits persist through the existing CLI. A checkpoint reconstructs the resume context from the latest graph and can fall back to its open frontier when the specified item is resolved.
+Save the open question as a checkpoint, resume from the latest graph, then close the checkpoint when the work is finished.
 
 ```sh
 python3 recall.py checkpoint examples greenhouse.json --next q-11
@@ -133,13 +101,44 @@ python3 recall.py resume examples
 python3 recall.py checkpoint examples greenhouse.json --done
 ```
 
-Use `--session NAME` for separate tasks in the same project. The default session is `manual` outside an integrated host. Checkpoints are local JSON files in the memory directory's `.checkpoints/` subdirectory.
+Use `--session NAME` to separate tasks. [Checkpoints](cli.md#checkpoint-and-resume) live in `.checkpoints/` under the graph directory. If the pinned item is resolved, resume looks for other open work.
 
-### Optional semantic recall
+## Automatic recall in agent hosts
 
-Semantic recall tries a local English embedding model after a text miss. Exact references, aliases, and lexical matches still take precedence. The model chooses a starting node from cached vectors for current node titles and observation text. The same graph walk retrieves related evidence and applies the same review checks. Similarity is a relevance signal, and weak matches produce no output.
+From this checkout, install one integration at the target project's root. Replace `codex` with the host name from the table. Rerun the command to update an installation.
 
-From the tool directory, run the following commands. The first index build can download BAAI/bge-small-en-v1.5 with FastEmbed.
+```sh
+python3 install.py install codex --project /path/to/project
+```
+
+The installer copies the CLI and guide to `.ns-egraph/tool/` and creates `.ns-egraph/graphs/` for project memory. A local `.gitignore` keeps new memory directories out of commits. Reopen the project to load the hooks.
+
+| Host | Project files and setup |
+| --- | --- |
+| `codex` | [Hooks](https://developers.openai.com/codex/hooks/) in `.codex/hooks.json` and a [skill](https://developers.openai.com/codex/skills/) in `.agents/skills/ns-egraph/`. Review and trust the commands with `/hooks` after installation or changes. `AGENTS.md` stays unchanged. |
+| `opencode` | OpenCode 2 [plugin](https://opencode.ai/docs/plugins/) in `.opencode/plugins/ns-egraph/index.js`. |
+| `claude` | Claude Code [hooks](https://code.claude.com/docs/en/hooks) in `.claude/settings.local.json` and guidance in `.claude/rules/ns-egraph.md`. |
+| `kiro` | [Hooks](https://kiro.dev/docs/hooks/) in `.kiro/hooks/ns-egraph.json` and [steering](https://kiro.dev/docs/steering/) in `.kiro/steering/ns-egraph.md`. Add `--kiro-agent .kiro/agents/my-agent.json` to register an existing workspace profile. |
+
+Codex and OpenCode save checkpoints at turn end and before compaction. Type `continue` or `resume` in the same session to pick up the next item.
+
+On Windows or outside Git, start Codex at the project root. Codex restores context on session resume and after compaction. Kiro uses [`PostCompact`](https://kiro.dev/docs/hooks/types/) in the IDE and CLI V3.
+
+### Recall modes
+
+Set `recall_mode` in the project's `.ns-egraph/config.json` and reopen the host. For example, use `{"recall_mode": "board"}` to surface one relevant question at a time.
+
+| Mode | What the agent receives |
+| --- | --- |
+| `menu` (default) | A short list of [matching titles](cli.md#menu-and-questions). |
+| `board` | [One issue](cli.md#issue-recall) on a match, with repeats suppressed until it changes. Resume restores a longer brief. |
+| `excerpt` | A matching record and related evidence, with optional [semantic fallback](#optional-semantic-recall). |
+
+To remove an integration, run `python3 install.py remove codex --project /path/to/project` with the appropriate host name. Removal preserves graphs, checkpoints, and the shared CLI. The installer reports local edits to managed files before applying changes.
+
+## Optional semantic recall
+
+After a text miss, `--semantic` tries a local English embedding model. Weak matches stay silent. The first index build downloads `BAAI/bge-small-en-v1.5` through FastEmbed.
 
 ```sh
 python3 -m venv .venv
@@ -148,55 +147,7 @@ python3 -m venv .venv
 .venv/bin/python recall.py recall examples "Why were the plants drooping?" --semantic
 ```
 
-The memory directory's `.semantic/` stores the derived vectors and local model files. Run `recall.py index DIRECTORY` again after editing graphs to refresh changed nodes. Queries use cached vectors for current node revisions. Keep `.semantic/` out of Git.
-
-## Browse graphs in OpenChamber
-
-In OpenChamber 2.8.0 or later, open **Settings → Extensions → Add** and install the [extension folder](integrations/openchamber/) from this checkout. Use its absolute path on the machine running OpenChamber, then approve project file access.
-
-Open **Exploration Graphs** from the right sidebar. Choose a file from the active project or worktree's `.ns-egraph/graphs/` directory, then switch between **Raw JSON** and **MMD** (Mermaid source). Use **Refresh** to pick up files added or edited while the panel is open. The panel reads the files without modifying them.
-
-The folder includes the built panel. To rebuild it after editing the extension, run `npm ci` and `npm run build` from `integrations/openchamber/`. Run `npm test` there to check the renderer against the Python CLI.
-
-## Automatic recall in agent hosts
-
-Run the installer from the checkout and select the target project. Use the same commands with `--project .` when your working directory is the project and you call the installer by its path.
-
-```sh
-python3 install.py install claude --project /path/to/project
-python3 install.py install codex --project /path/to/project
-python3 install.py install kiro --project /path/to/project
-python3 install.py install opencode --project /path/to/project
-```
-
-Each command sets up one host. The installer copies the CLI and guide to `.ns-egraph/tool/` and creates `.ns-egraph/graphs/`. The integrations find that graph directory beside the installed tool. In a new memory directory, an internal Git ignore file keeps local graph data out of commits.
-
-| Host | Project configuration |
-| --- | --- |
-| Claude Code | Hooks are merged into `.claude/settings.local.json`. Agent guidance is installed at `.claude/rules/ns-egraph.md`. |
-| Codex | Hooks are merged into `.codex/hooks.json`. The [project skill](https://developers.openai.com/codex/skills/) is installed at `.agents/skills/ns-egraph/SKILL.md`. Existing `AGENTS.md` files stay unchanged. |
-| Kiro | Hooks are installed at `.kiro/hooks/ns-egraph.json`. Auto-included guidance is installed at `.kiro/steering/ns-egraph.md`. |
-| OpenCode 2 | The [project plugin](https://opencode.ai/docs/plugins/) at `.opencode/plugins/ns-egraph/index.js` adds guidance, prompt recall, and automatic checkpoints. |
-
-Restart or reopen the project in the host so it loads the hooks. On a match, prompts receive a short menu of graph titles by default or an excerpt in [excerpt mode](cli.md#menu-and-questions). A bare `continue` or `resume` checks the active session's checkpoint. Recall context fits within 5,000 characters. [Claude Code hooks](https://code.claude.com/docs/en/hooks) · [Kiro hooks](https://kiro.dev/docs/hooks/) · [Kiro steering](https://kiro.dev/docs/steering/)
-
-For local Codex, install at the repository root. Open the trusted project and use `/hooks` to review and trust the [Codex hooks](https://developers.openai.com/codex/hooks/). Repeat the review if the commands change. On macOS and Linux, you can start Codex in a Git subdirectory. On Windows or outside Git, start it at the project root.
-
-Codex runs recall on `UserPromptSubmit` and saves a checkpoint on `Stop` and `PreCompact` when the session has a matching or recently changed graph. On resume or after compaction, `SessionStart` restores the session's open checkpoint. See the [CLI guide](cli.md) to save an explicit next item or mark the task done.
-
-OpenCode saves before compaction and when a turn completes, fails, or is interrupted. It uses the graph the session matched most often, falling back to the most recently changed graph since the last save or session start. Type `continue` or `resume` in the same session to pick up the next open item. To update an existing installation, rerun the OpenCode install command.
-
-To register Kiro hooks with one existing workspace agent profile, select it during installation. The installer adds the steering file to that profile's resources and remembers the profile for removal.
-
-```sh
-python3 install.py install kiro --project /path/to/project --kiro-agent .kiro/agents/my-agent.json
-```
-
-Kiro post-compaction recovery uses the `PostCompact` trigger in the IDE and CLI V3. Kiro CLI 3.6+ with the V3 engine previews hook output over 3,000 characters and provides a path to the full output. [Kiro hook triggers](https://kiro.dev/docs/hooks/types/)
-
-### Enable semantic recall in a host
-
-Start with a regular install. Set `"recall_mode": "excerpt"` in `.ns-egraph/config.json` to use semantic fallback on a text miss. Add at least one graph, then prepare the installed tool's virtual environment and model cache. This example enables semantic recall for Claude Code. Substitute `codex`, `kiro`, or `opencode` for those hosts.
+For an installed host, select `excerpt` mode, add a graph to the project, then prepare the installed tool's environment. Substitute your host name for `codex`.
 
 ```sh
 project=/path/to/project
@@ -204,37 +155,28 @@ tool="$project/.ns-egraph/tool"
 python3 -m venv "$tool/.venv"
 "$tool/.venv/bin/python" -m pip install -r "$tool/requirements-semantic.txt"
 "$tool/.venv/bin/python" "$tool/recall.py" index "$project/.ns-egraph/graphs" --download
-python3 install.py install claude --project "$project" --semantic
+python3 install.py install codex --project "$project" --semantic
 ```
 
-### Remove a host integration
+After editing graphs, rerun `recall.py index DIRECTORY` with the same Python environment. Keep the local `.semantic/` cache out of Git.
+
+## Browse graphs in OpenChamber
+
+In OpenChamber 2.8.0+, open **Settings → Extensions → Add**, enter the absolute path to the [extension folder](integrations/openchamber/) on the machine running OpenChamber, and approve project file access.
+
+Open **Exploration Graphs** in the right sidebar. Select a file from the active project's `.ns-egraph/graphs/` and switch between **Raw JSON** and **MMD** (Mermaid source). **Refresh** picks up changes. The panel is read-only.
+
+The built panel is included. To rebuild it, run `npm ci` and `npm run build` in `integrations/openchamber/`. Run `npm test` there to check the renderer against the Python CLI.
+
+## Tests and evaluations
+
+Run the offline tests and the [synthetic recall and checkpoint cases](evals/cases.json) from the repository root.
 
 ```sh
-python3 install.py remove claude --project /path/to/project
-python3 install.py remove codex --project /path/to/project
-python3 install.py remove kiro --project /path/to/project
-python3 install.py remove opencode --project /path/to/project
-```
-
-Removal unregisters that host's hooks and guidance. The saved graphs, checkpoints, and shared CLI remain available for manual use. A file at a managed guidance or hook path with local edits is reported before changes are applied.
-
-Run the complete offline suite in `tests/` from the repository root with `python3 -B -m unittest -v`.
-
-## Synthetic evaluations
-
-The [development set](evals/cases.json) has 19 recall cases and five checkpoint cases across three fictional graphs. It checks whether an excerpt contains the expected revision-linked evidence, whether stale conclusions are flagged, whether a miss stays silent, and whether each hook restores the correct session. The runner builds the graphs and checkpoints in a temporary directory. [Evaluation design reference](https://huggingface.co/blog/agentic-evals)
-
-Run the lexical baseline from the repository root. Use `--output` to save the prompts or hook events, expected results, actual output, and timings for inspection.
-
-```sh
+python3 -B -m unittest -v
 python3 -B -m evals.run --output /tmp/ns-egraph-eval.json
 ```
 
-To compare lexical recall with semantic fallback on the same prompts, use the Python environment and model cache from [the semantic setup](#optional-semantic-recall).
+To compare lexical and semantic recall, use the [local model setup](#optional-semantic-recall) and run `.venv/bin/python -B -m evals.run --model-cache examples/.semantic/models`.
 
-```sh
-.venv/bin/python -B -m evals.run --model-cache examples/.semantic/models \
-  --output /tmp/ns-egraph-semantic-eval.json
-```
-
-The runner reports case failures separately from execution errors. The scores describe retrieval and hook output on this development set. Agent response quality in live hosts requires its own evaluation.
+The [board evaluation](evals/board.md) compares agent decisions and unwanted interruptions with menu and board recall. It includes the GPT-6 Luna results and reproduction steps.

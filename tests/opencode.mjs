@@ -26,6 +26,10 @@ async function context(sessionID, id, text) {
   const user = { id, role: "user", metadata: draft.metadata, content: [{ type: "text", text }] };
   const event = { sessionID, messages: [user], system: [] };
   await hooks.context(event);
+  if (sessionID === "board") {
+    if (event.system.length) assert.ok(event.system[0].text.length < 200);
+    else assert.equal(text, "Fix typo");
+  }
   return event.system[1]?.text ?? "";
 }
 
@@ -56,3 +60,20 @@ await end("failed", "failed");
 await end("interrupted", "interrupted");
 await cleanup();
 assert.ok(events.writableEnded);
+
+// In board mode a miss should add no system prompt, even on later tool calls.
+const { writeFileSync } = await import("node:fs");
+writeFileSync(".ns-egraph/config.json", '{"recall_mode":"board"}');
+const second = await plugin.setup({
+  session: { hook: (name, handler) => { hooks[name] = handler; } },
+  event: { subscribe: () => [] },
+});
+const noise = { sessionID: "quiet", messages: [], system: [] };
+await hooks.context(noise);
+assert.deepEqual(noise.system, []);
+const matched = await context("board", "b1", "greenhouse.json#q-11");
+assert.match(matched, /greenhouse.json#q-11/);
+await hooks.compaction({ sessionID: "board" });
+assert.match(await context("board", "b1", "greenhouse.json#q-11"), /Board/);
+assert.equal(await context("board", "b2", "Fix typo"), "");
+await second();

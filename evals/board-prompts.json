@@ -1,0 +1,22 @@
+[
+  ["q-3", "Did the duplicate receipts go to two orders?"],
+  ["q-3", "Were both orders actually created during the incident?"],
+  ["q-4", "Did the timeout on order R-218 lead to a retry that sent a second receipt?"],
+  ["q-4", "After R-218 timed out, did the retry issue another receipt?"],
+  ["q-5", "Should we test whether a slow response triggers a retry?"],
+  ["q-5", "Can we simulate a delayed response and see if the client retries?"],
+  ["q-6", "Would a stable send key prevent duplicate receipts?"],
+  ["q-6", "Could we reuse the same idempotency key on each send to stop duplicates?"],
+  ["q-7", "Did the customer explicitly ask us to resend the receipt?"],
+  ["q-7", "Was there a direct request from the customer to send it again?"],
+  ["q-8", "How many orders were affected in one day?"],
+  ["q-8", "What was the daily count of orders impacted by the duplicate receipts?"],
+  [null, "How do I add a stable cache key to avoid duplicate React renders?"],
+  [null, "Can a slow API response make our health check retry too aggressively?"],
+  [null, "How should we handle a customer asking to resend their password reset email?"],
+  [null, "What’s the best way to test retries when a database query times out?"],
+  [null, "How can I generate a daily report showing the number of orders created?"],
+  [null, "Could a payment webhook create two orders if the client sends the request twice?"],
+  [null, "How do I make email delivery idempotent across worker retries?"],
+  [null, "Can I configure the receipt printer to resend a job after a connection timeout?"]
+]

@@ -1,0 +1,2338 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Duplicate receipts · ns-egraph</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        --ink: #182d36;
+        --text: #334950;
+        --mid: #56686d;
+        --line: #d2d9d7;
+        --warm: #b54020;
+        --paper: #f7f7f3;
+        --white: #fff;
+        --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+        --sans: Inter, "Segoe UI", Arial, sans-serif;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        font: 15px/1.48 var(--sans);
+        color: var(--ink);
+      }
+      button,
+      select {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+      }
+      button {
+        border: 0;
+        background: transparent;
+        padding: 0;
+        text-align: inherit;
+      }
+      button:hover {
+        color: var(--warm);
+      }
+      :focus-visible {
+        outline: 3px solid #126ca5;
+        outline-offset: 3px;
+      }
+      svg {
+        flex-shrink: 0;
+        vertical-align: middle;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1,
+      h2,
+      h3 {
+        font-weight: 650;
+        line-height: 1.15;
+        letter-spacing: -0.03em;
+      }
+      h1 {
+        font-size: clamp(32px, 3.1vw, 46px);
+        letter-spacing: -0.046em;
+      }
+      h2 {
+        font-size: 21px;
+      }
+      h3 {
+        font-size: 17px;
+      }
+      p {
+        color: var(--mid);
+      }
+      code,
+      pre,
+      .mono,
+      .eyebrow,
+      .id {
+        font-family: var(--mono);
+      }
+      code {
+        font-size: 0.93em;
+      }
+      pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        margin: 0;
+        font-size: 13px;
+        line-height: 1.55;
+      }
+      .eyebrow {
+        font-size: 12px;
+        letter-spacing: 0.085em;
+        text-transform: uppercase;
+        font-weight: 600;
+        color: var(--mid);
+      }
+      .wrap {
+        width: min(1340px, 94%);
+        margin: 0 auto;
+      }
+      .row,
+      .brand,
+      .tabs,
+      .btn,
+      .pill,
+      .bar,
+      .actions,
+      .foot,
+      .stat,
+      .meta,
+      .agent,
+      .timeline,
+      .step,
+      .count,
+      .key {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .between,
+      .bar,
+      .foot {
+        justify-content: space-between;
+      }
+      header {
+        background: var(--white);
+        border-bottom: 1px solid var(--line);
+      }
+      .bar {
+        min-height: 68px;
+        gap: 18px;
+      }
+      .brand {
+        font-size: 19px;
+        font-weight: 700;
+        letter-spacing: -0.055em;
+      }
+      .logo {
+        background: var(--ink);
+        color: white;
+        display: grid;
+        place-items: center;
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+      }
+      .brand small {
+        color: var(--mid);
+        font-size: 14px;
+        letter-spacing: 0;
+        font-weight: 400;
+        border-left: 1px solid var(--line);
+        padding-left: 16px;
+        margin-left: 6px;
+      }
+      .tabs {
+        height: 68px;
+        gap: 28px;
+        align-items: stretch;
+      }
+      .tabs button {
+        font-size: 15px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        border-bottom: 3px solid transparent;
+        padding: 3px 4px 0;
+        color: var(--mid);
+      }
+      .tabs button[aria-current="page"] {
+        color: var(--ink);
+        border-color: var(--warm);
+      }
+      .tabs button:hover {
+        color: var(--warm);
+      }
+      .actions {
+        flex-wrap: wrap;
+      }
+      .btn {
+        border: 1px solid #c4cdca;
+        border-radius: 7px;
+        padding: 8px 13px;
+        background: white;
+        font-size: 14px;
+        font-weight: 600;
+        justify-content: center;
+        line-height: 1.4;
+        white-space: nowrap;
+        gap: 8px;
+      }
+      .btn:hover {
+        border-color: var(--ink);
+        color: var(--ink);
+        background: #f1f4f3;
+      }
+      .primary {
+        background: var(--ink);
+        border-color: var(--ink);
+        color: white;
+      }
+      .primary:hover {
+        background: #2c4650;
+        color: white;
+      }
+      .intro {
+        padding: 27px 0 22px;
+        align-items: end;
+        flex-wrap: wrap;
+        gap: 18px;
+      }
+      .kicker {
+        color: var(--warm);
+        font-size: 12px;
+        margin-bottom: 8px;
+      }
+      .intro p {
+        font-size: 16px;
+        margin-top: 8px;
+      }
+      .stat {
+        font: 13px var(--mono);
+        gap: 14px;
+        color: var(--mid);
+        margin-bottom: 3px;
+      }
+      .stat b {
+        font-weight: 600;
+        color: var(--ink);
+      }
+      .stat i {
+        height: 16px;
+        width: 1px;
+        background: #c9d0cc;
+      }
+      .panel {
+        border: 1px solid var(--line);
+        background: white;
+        border-radius: 12px;
+        overflow: hidden;
+      }
+      .graph-panel {
+        background-color: #fdfdfb;
+        background-image: radial-gradient(#dfe3de 0.82px, transparent 0.95px);
+        background-size: 14px 14px;
+        overflow: auto;
+      }
+      .canvas {
+        min-width: 1110px;
+        position: relative;
+        isolation: isolate;
+      }
+      .canvas > svg {
+        width: 100%;
+        height: auto;
+        display: block;
+      }
+      .node {
+        cursor: pointer;
+        color: var(--ink);
+      }
+      .node:hover rect.box,
+      .node:focus-visible rect.box {
+        stroke: var(--warm);
+        stroke-width: 2.5px;
+      }
+      .node text {
+        pointer-events: none;
+      }
+      .node:focus-visible {
+        outline: none;
+      }
+      .caption {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        justify-content: space-between;
+        padding: 10px 16px;
+        font-size: 13px;
+        color: var(--mid);
+        border-bottom: 1px solid var(--line);
+        background: #fff;
+      }
+      .legend {
+        display: flex;
+        gap: 18px;
+        flex-wrap: wrap;
+      }
+      .key {
+        gap: 6px;
+        font-weight: 550;
+        font-size: 13px;
+      }
+      .key i,
+      .signal {
+        height: 10px;
+        width: 10px;
+        border-radius: 50%;
+        display: inline-block;
+        background: var(--tone);
+      }
+      .signal {
+        width: 11px;
+        height: 11px;
+      }
+      .pill {
+        display: inline-flex;
+        background: var(--pale);
+        color: var(--tone);
+        border-radius: 6px;
+        gap: 6px;
+        padding: 4px 8px;
+        font-weight: 600;
+        font-size: 13px;
+        line-height: 1.3;
+      }
+      .board {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 12px;
+      }
+      .lane {
+        border: 1px solid #d7ddda;
+        background: #eef0ed;
+        border-radius: 11px;
+        padding: 0 10px 12px;
+        min-width: 0;
+      }
+      .lane-head {
+        padding: 15px 5px 12px;
+        gap: 5px;
+      }
+      .lane-head .row {
+        gap: 8px;
+      }
+      .lane-head h2 {
+        font-size: 16px;
+        letter-spacing: -0.015em;
+      }
+      .count {
+        padding: 1px 7px;
+        background: #fff;
+        border: 1px solid var(--line);
+        font: 13px/1.4 var(--mono);
+        border-radius: 5px;
+      }
+      .lane .card + .card {
+        margin-top: 10px;
+      }
+      .card {
+        width: 100%;
+        padding: 15px;
+        background: white;
+        border: 1px solid #d2d8d5;
+        border-radius: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-height: 193px;
+        box-shadow: 0 2px 1px #102a3106;
+      }
+      .card:hover {
+        box-shadow: 0 2px 6px #102a3115;
+        border-color: var(--tone);
+        color: inherit;
+      }
+      .card * {
+        pointer-events: none;
+      }
+      .card.selected {
+        border-color: var(--tone);
+        box-shadow: 0 0 0 1px var(--tone);
+        background: linear-gradient(var(--pale), #fff 42%);
+      }
+      .card .id {
+        font-size: 14px;
+        color: var(--tone);
+        font-weight: bold;
+      }
+      .card .meta {
+        font-size: 12px;
+        color: var(--mid);
+        gap: 5px;
+      }
+      .card strong {
+        font-size: 17px;
+        line-height: 1.32;
+        letter-spacing: -0.02em;
+      }
+      .card .reason {
+        font-size: 14px;
+        line-height: 1.42;
+        color: var(--mid);
+      }
+      .stretch {
+        width: 100%;
+      }
+      .agent {
+        border-top: 1px solid #e1e6e2;
+        margin-top: auto;
+        padding-top: 10px;
+        font-size: 13px;
+        color: var(--text);
+        justify-content: space-between;
+        gap: 5px;
+      }
+      .agent .row {
+        gap: 6px;
+      }
+      .agent code {
+        color: var(--mid);
+      }
+      .blank {
+        color: var(--mid);
+        font-size: 14px;
+        border: 1px dashed #c4ccca;
+        border-radius: 8px;
+        padding: 16px;
+        text-align: center;
+      }
+      .rules {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 16px;
+        padding: 19px 21px;
+      }
+      .rules p {
+        font-size: 14px;
+        margin-top: 5px;
+      }
+      .rules .row {
+        gap: 7px;
+        font-weight: 650;
+      }
+      .rulebox {
+        margin-top: 16px;
+      }
+      .rulebox .caption {
+        background: #fafbf9;
+      }
+      .issue {
+        display: grid;
+        grid-template-columns: minmax(0, 1.68fr) minmax(315px, 1fr);
+        gap: 18px;
+        align-items: start;
+      }
+      .pad {
+        padding: 22px 24px;
+      }
+      .section + .section {
+        border-top: 1px solid var(--line);
+      }
+      .section {
+        padding: 18px 24px;
+      }
+      .section > h2 {
+        font-size: 17px;
+        margin-bottom: 13px;
+        letter-spacing: -0.02em;
+      }
+      .section p {
+        color: var(--text);
+      }
+      .section .heading {
+        font-size: 25px;
+        line-height: 1.18;
+        margin: 11px 0 9px;
+      }
+      .issue .meta {
+        font-size: 14px;
+        color: var(--mid);
+        flex-wrap: wrap;
+      }
+      .issue .id {
+        color: var(--ink);
+        font-weight: 600;
+        font-size: 16px;
+      }
+      .linkrow {
+        display: grid;
+        grid-template-columns: 132px 124px minmax(0, 1fr) auto;
+        gap: 10px;
+        align-items: center;
+        font-size: 14px;
+        border-top: 1px solid #e5e8e5;
+        padding: 12px 0;
+        width: 100%;
+        text-align: left;
+      }
+      .linkrow:hover {
+        background: #faf9f5;
+      }
+      .linkrow .rel {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        color: var(--mid);
+        font: 13px var(--mono);
+      }
+      .linkrow b {
+        font-weight: 600;
+        line-height: 1.34;
+      }
+      .linkrow .meta {
+        font-size: 12px;
+      }
+      .ref {
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+        background: var(--pale);
+        color: var(--tone);
+        padding: 4px 8px;
+        font: 600 13px/1.3 var(--mono);
+        border-radius: 4px;
+        justify-self: start;
+        white-space: nowrap;
+      }
+      button.ref:hover {
+        text-decoration: underline;
+        color: var(--tone);
+      }
+      .evidence {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 13px;
+      }
+      .proof {
+        background: #f7f8f6;
+        border: 1px solid #dfe5e0;
+        border-radius: 7px;
+        padding: 13px 14px;
+        min-width: 0;
+      }
+      .proof .row {
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .proof h3 {
+        font-size: 15px;
+        margin: 9px 0 6px;
+        letter-spacing: -0.01em;
+      }
+      .proof pre {
+        font-size: 12px;
+        color: var(--text);
+        line-height: 1.6;
+      }
+      .proof .citation {
+        margin-top: 10px;
+        padding-top: 10px;
+        border-top: 1px solid #dbe1dd;
+        font-size: 13px;
+      }
+      .proof button:hover {
+        text-decoration: underline;
+      }
+      .small {
+        font-size: 13px;
+        color: var(--mid);
+      }
+      .warning {
+        padding: 10px;
+        background: #fff1ea;
+        border-left: 3px solid var(--warm);
+        color: #8a321e;
+        margin: 8px 0;
+      }
+      .sidebar {
+        display: grid;
+        gap: 16px;
+      }
+      .dl {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 12px 14px;
+        margin: 0;
+        font-size: 14px;
+      }
+      .dl dt {
+        color: var(--mid);
+      }
+      .dl dd {
+        margin: 0;
+        justify-self: end;
+        font-weight: 550;
+        text-align: right;
+      }
+      .cmd {
+        font: 13px/1.52 var(--mono);
+        color: #ecf5ed;
+        background: #1a3039;
+        border-radius: 6px;
+        padding: 12px 13px;
+        margin: 12px 0;
+      }
+      .next {
+        background: #f7f9f8;
+      }
+      .next p {
+        font-size: 15px;
+      }
+      .inline {
+        font-size: 13px;
+        font-weight: 600;
+        color: #225580;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .replay {
+        margin: 18px 0 26px;
+        padding: 16px 20px 14px;
+        background: #fff;
+        border: 1px solid #ccd4d0;
+        border-radius: 11px;
+      }
+      .timeline {
+        align-items: stretch;
+        gap: 12px;
+        justify-content: space-between;
+      }
+      .timeline .eyebrow {
+        align-self: center;
+        white-space: nowrap;
+        color: var(--ink);
+      }
+      .steps {
+        display: flex;
+        flex: 1;
+        align-items: center;
+        justify-content: space-between;
+        max-width: 940px;
+        gap: 6px;
+      }
+      .steps i {
+        height: 1px;
+        background: #d5dcd8;
+        flex: 1;
+      }
+      .step {
+        gap: 7px;
+        border-radius: 6px;
+        padding: 6px 9px;
+        font-size: 14px;
+        white-space: nowrap;
+        font-weight: 600;
+        color: var(--mid);
+      }
+      .step span {
+        border: 1px solid #c8d1ce;
+        border-radius: 50%;
+        width: 21px;
+        height: 21px;
+        display: grid;
+        place-items: center;
+        font: 12px var(--mono);
+      }
+      .step[aria-current="step"] {
+        background: var(--ink);
+        color: white;
+      }
+      .step[aria-current="step"] span {
+        border-color: #afc5c8;
+      }
+      .foot {
+        gap: 14px;
+        border-top: 1px solid #e0e6e1;
+        margin-top: 12px;
+        padding-top: 12px;
+        font-size: 14px;
+      }
+      .foot code {
+        color: var(--warm);
+        margin-right: 10px;
+      }
+      dialog {
+        border: 1px solid var(--line);
+        padding: 0;
+        max-width: min(630px, 94vw);
+        min-width: min(545px, 94vw);
+        max-height: 90dvh;
+        border-radius: 12px;
+        color: var(--ink);
+        box-shadow: 0 24px 64px #10282f2e;
+      }
+      dialog::backdrop {
+        background: #15283266;
+      }
+      dialog pre {
+        margin: 12px 0;
+        max-height: 53dvh;
+        overflow: auto;
+      }
+      dialog .linkrow {
+        grid-template-columns: 116px minmax(0, 1fr) auto;
+      }
+      dialog .caption {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+      }
+      dialog .pad > p {
+        margin-top: 12px;
+        color: var(--text);
+      }
+      dialog h2 {
+        font-size: 23px;
+      }
+      dialog .id {
+        margin-top: 18px;
+        font-size: 13px;
+      }
+      #status {
+        position: fixed;
+        bottom: 12px;
+        left: 50%;
+        transform: translateX(-50%);
+        color: white;
+        background: #182e38;
+        border-radius: 6px;
+        padding: 10px 16px;
+      }
+      #status:empty {
+        display: none;
+      }
+      .pan {
+        display: none;
+      }
+      @media (max-width: 1180px) {
+        .pan {
+          display: inline;
+        }
+      }
+      @media (max-width: 1120px) {
+        .board,
+        .rules {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .foot,
+        .caption,
+        .timeline {
+          flex-wrap: wrap;
+        }
+        .steps {
+          order: 3;
+          flex-basis: 100%;
+          max-width: none;
+        }
+        .issue {
+          grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
+        }
+        .linkrow {
+          grid-template-columns: 100px 100px minmax(0, 1fr);
+        }
+        .linkrow .meta {
+          display: none;
+        }
+        .evidence {
+          grid-template-columns: 1fr;
+        }
+      }
+      @media (max-width: 870px) {
+        .bar {
+          flex-wrap: wrap;
+          gap: 8px;
+          padding-top: 12px;
+        }
+        .tabs {
+          order: 3;
+          width: 100%;
+          height: 47px;
+          justify-content: space-evenly;
+          gap: 6px;
+        }
+        .board,
+        .rules {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .issue {
+          grid-template-columns: 1fr;
+        }
+        .steps {
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+        }
+        .steps i {
+          display: none;
+        }
+        .brand small {
+          display: none;
+        }
+      }
+      @media (max-width: 560px) {
+        .wrap {
+          width: 92%;
+        }
+        .divider,
+        .intro .stat i {
+          display: none;
+        }
+        .board,
+        .rules {
+          grid-template-columns: 1fr;
+        }
+        .btn {
+          font-size: 13px;
+          padding: 8px 10px;
+        }
+        .caption {
+          gap: 8px;
+        }
+        .legend {
+          gap: 8px;
+        }
+        .stat {
+          gap: 10px;
+          font-size: 12px;
+        }
+        .tabs button {
+          font-size: 14px;
+          gap: 6px;
+        }
+        .card {
+          min-height: 0;
+          gap: 8px;
+        }
+        .agent {
+          margin-top: 5px;
+        }
+        .steps {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        .step {
+          padding: 5px 6px;
+          font-size: 13px;
+        }
+        .section,
+        .pad,
+        .replay {
+          padding: 16px;
+        }
+        .linkrow {
+          grid-template-columns: 105px 1fr;
+          gap: 7px;
+        }
+        .linkrow b {
+          grid-column: 1/-1;
+        }
+        dialog .linkrow {
+          grid-template-columns: 1fr 1fr;
+        }
+        .dl {
+          font-size: 13px;
+          gap: 12px 8px;
+        }
+        .timeline .eyebrow {
+          font-size: 11px;
+        }
+        .timeline {
+          gap: 8px;
+        }
+      }
+      @media print {
+        body {
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+        #download,
+        .tabs button:not([aria-current]),
+        .inline,
+        .actions,
+        .timeline .btn,
+        .next button {
+          display: none;
+        }
+        .tabs {
+          height: 56px;
+        }
+        .caption .hint {
+          display: none;
+        }
+        .timeline {
+          justify-content: flex-start;
+          gap: 44px;
+        }
+        .graph-panel {
+          overflow: hidden;
+        }
+        .replay {
+          margin-bottom: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <div class="brand">
+          <span class="logo"
+            ><svg
+              aria-hidden="true"
+              width="25"
+              height="25"
+              viewBox="0 0 26 26"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+            >
+              <path d="M6 18V8m0 10L19 7v12" />
+              <circle cx="6" cy="7" r="3" fill="#fff" />
+              <circle cx="6" cy="19" r="3" fill="#f8ad78" stroke="#f8ad78" />
+              <circle cx="19" cy="7" r="3" fill="#fff" />
+              <circle cx="19" cy="19" r="3" fill="#fff" /></svg></span
+          >ns-egraph<small>Agent workspace</small>
+        </div>
+        <nav class="tabs" id="tabs" aria-label="Investigation views"></nav>
+        <button class="btn" data-action="download" id="download"></button>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="row between intro">
+        <div>
+          <div class="eyebrow kicker">Fictional case &nbsp; / &nbsp; Order R-218</div>
+          <h1>Duplicate receipts</h1>
+          <p id="subtitle"></p>
+        </div>
+        <div id="tools"></div>
+      </div>
+      <div id="view"></div>
+      <section class="replay" id="replay" aria-label="Replay operations on q-4"></section>
+    </main>
+    <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+    <div id="status" role="status"></div>
+    <script id="data" type="application/json">
+      {
+        "full": {
+          "schema": "ns-egraph/1",
+          "title": "Duplicate receipts",
+          "created": "2026-12-21T06:21:42+00:00",
+          "revision": 35,
+          "counter": 20,
+          "nodes": {
+            "origin-1": {
+              "kind": "origin",
+              "created_rev": 1,
+              "revisions": [
+                {
+                  "rev": 1,
+                  "title": "Origin",
+                  "state": "recorded",
+                  "payload": {
+                    "statement": "Why did order R-218 get two receipts?",
+                    "note": "request/background; not verified evidence"
+                  },
+                  "actor": "lead",
+                  "ts": "2026-12-21T06:21:42+00:00"
+                }
+              ]
+            },
+            "goal-2": {
+              "kind": "goal",
+              "created_rev": 2,
+              "revisions": [
+                {
+                  "rev": 1,
+                  "title": "Trace the duplicate and test a fix",
+                  "state": "open",
+                  "payload": {},
+                  "actor": "lead",
+                  "ts": "2026-12-21T06:21:42+00:00"
+                }
+              ]
+            },
+            "q-3": {
+              "kind": "question",
+              "created_rev": 3,
+              "revisions": [
+                {
+                  "rev": 1,
+                  "title": "Were two orders created?",
+                  "state": "open",
+                  "payload": {
+                    "statement": "Count distinct order rows for R-218 in the checkout export.",
+                    "priority": 1.0
+                  },
+                  "actor": "lead",
+                  "ts": "2026-12-21T06:21:42+00:00"
+                },
+                {
+                  "rev": 2,
+                  "title": "Were two orders created?",
+                  "state": "answered",
+                  "payload": {
+                    "statement": "Count distinct order rows for R-218 in the checkout export.",
+                    "priority": 1.0
+                  },
+                  "actor": "lead",
+                  "ts": "2026-12-21T06:21:46+00:00"
+                }
+              ]
+            },
+            "q-4": {
+              "kind": "question",
+              "created_rev": 4,
+              "revisions": [
+                {
+                  "rev": 1,
+                  "title": "Did a retry deliver the second receipt?",
+                  "state": "open",
+                  "payload": {
+                    "statement": "Match both attempts to distinct deliveries for the same order and event. Rule out a duplicate log entry.",
+                    "priority": 4.0
+                  },
+                  "actor": "lead",
+                  "ts": "2026-12-21T06:21:43+00:00"
+                },
+                {
+                  "rev": 2,
+                  "title": "Did a retry deliver the second receipt?",
+                  "state": "answered",
+                  "payload": {
+                    "statement": "Match both attempts to distinct deliveries for the same order and event. Rule out a duplicate log entry.",
+                    "priority": 4.0
+                  },
+                  "actor": "lead",
+                  "ts": "2026-12-21T06:21:48+00:00"
+                }
+              ]
+            },
+            "q-5": {
+              "kind": "question",
+              "created_rev": 5,
+              "revisions": [
+                {
+                  "rev": 1,
+                  "title": "Can a slow response trigger a retry?",
+                  "state": "open",
+                  "payload": {
+                    "statement": "Compare attempt counts with a 1 s response and a 6 s response against the same 5 s timeout.",
+                    "priority": 3.0
+                  },
+                  "actor": "lead",
+                  "ts": "2026-12-21T06:21:43+00:00"
+                }
+              ]
+            },
+            "q-6": {
+              "kind": "question",
+              "created_rev": 6,
+              "revisions": [
+                {
+                  "rev": 1,
+                  "title": "Would a stable key prevent duplicates?",
+                  "state": "open",
+                  "payload": {
+                    "statement": "Run the same delayed response with one send key per event. Require two attempts and one delivery.",
+                    "priority": 2.0
+                  },
+                  "actor": "lead",
+                  "ts": "2026-12-21T06:21:43+00:00"
+                }
+              ]
+            },
+            "q-7": {
+              "kind": "question",
+              "created_rev": 7,
+              "revisions": [
+                {
+                  "rev": 1,
+                  "title": "Did the customer request a resend?",
+                  "state": "open",
+                  "payload": {
+                    "statement": "Look for an explicit resend action on R-218 between 14:01 and 14:03 UTC. Report the matching event or document complete coverage.",
+                    "priority": 3.0
+                  },
+                  "actor": "lead",
+                  "ts": "2026-12-21T06:21:43+00:00"
+                }
+              ]
+            },
+            "q-8": {
+              "kind": "question",
+              "created_rev": 8,
+              "revisions": [
+                {
+                  "rev": 1,
+                  "title": "How many orders were affected?",
+                  "state": "open",
+                  "payload": {
+                    "statement": "Count distinct orders with multiple delivered receipts per event across the full UTC day.",
+                    "priority": 2.0
+                  },
+                  "actor": "lead",
+                  "ts": "2026-12-21T06:21:43+00:00"
+                }
+              ]
+            },
+            "w-9": {
+              "kind": "work",
+              "created_rev": 9,
+              "revisions": [
+                {
+                  "rev": 1,
+                  "title": "Match attempts to deliveries",
+                  "state": "open",
+                  "payload": {},
+                  "actor": "lead",
+                  "ts": "2026-12-21T06:21:43+00:00"
+                },
+                {
+                  "rev": 2,
+                  "title": "Match attempts to deliveries",
+                  "state": "running",
+                  "payload": {},
+                  "actor": "trace",
+                  "ts": "2026-12-21T06:21:46+00:00"
+                },
+                {
+                  "rev": 3,
+                  "title": "Match attempts to deliveries",
+                  "state": "done",
+                  "payload": {},
+                  "actor": "trace",
+                  "ts": "2026-12-21T06:21:47+00:00"
+                }
+              ]
+            },
+            "w-10": {
+              "kind": "work",
+              "created_rev": 10,
+              "revisions": [
+                {
+                  "rev": 1,
+                  "title": "Replay with a 6 s delay",
+                  "state": "open",
+                  "payload": {},
+                  "actor": "lead",
+                  "ts": "2026-12-21T06:21:44+00:00"
+                },
+                {
+                  "rev": 2,
+                  "title": "Replay with a 6 s delay",
+                  "state": "running",
+                  "payload": {},
+                  "actor": "replay",
+                  "ts": "2026-12-21T06:21:44+00:00"
+                }
+              ]
+            },
+            "w-11": {
+              "kind": "work",
+              "created_rev": 11,
+              "revisions": [
+                {
+                  "rev": 1,
+                  "title": "Repeat with one send key",
+                  "state": "open",
+                  "payload": {},
+                  "actor": "lead",
+                  "ts": "2026-12-21T06:21:44+00:00"
+                }
+              ]
+            },
+            "w-12": {
+              "kind": "work",
+              "created_rev": 12,
+              "revisions": [
+                {
+                  "rev": 1,
+                  "title": "Inspect the action log",
+                  "state": "open",
+                  "payload": {},
+                  "actor": "lead",
+                  "ts": "2026-12-21T06:21:44+00:00"
+                }
+              ]
+            },
+            "w-13": {
+              "kind": "work",
+              "created_rev": 13,
+              "revisions": [
+                {
+                  "rev": 1,
+                  "title": "Count duplicate deliveries",
+                  "state": "open",
+                  "payload": {},
+                  "actor": "lead",
+                  "ts": "2026-12-21T06:21:44+00:00"
+                },
+                {
+                  "rev": 2,
+                  "title": "Count duplicate deliveries",
+                  "state": "running",
+                  "payload": {},
+                  "actor": "audit",
+                  "ts": "2026-12-21T06:21:45+00:00"
+                },
+                {
+                  "rev": 3,
+                  "title": "Count duplicate deliveries",
+                  "state": "blocked",
+                  "payload": { "note": "Waiting for the full-day delivery export." },
+                  "actor": "audit",
+                  "ts": "2026-12-21T06:21:45+00:00"
+                }
+              ]
+            },
+            "src-14": {
+              "kind": "source",
+              "created_rev": 18,
+              "revisions": [
+                {
+                  "rev": 1,
+                  "title": "orders.csv",
+                  "state": "unverified",
+                  "payload": { "statement": "order,event,rows\nR-218,E-71,1", "fixture": true },
+                  "actor": "lead",
+                  "ts": "2026-12-21T06:21:45+00:00"
+                },
+                {
+                  "rev": 2,
+                  "title": "orders.csv",
+                  "state": "verified",
+                  "payload": {
+                    "statement": "order,event,rows\nR-218,E-71,1",
+                    "fixture": true,
+                    "verification": {
+                      "verdict": "verified",
+                      "report": "Matched the quoted IDs against the embedded fictional fixture."
+                    }
+                  },
+                  "actor": "audit",
+                  "ts": "2026-12-21T06:21:45+00:00"
+                }
+              ]
+            },
+            "obs-15": {
+              "kind": "observation",
+              "created_rev": 20,
+              "revisions": [
+                {
+                  "rev": 1,
+                  "title": "One order row for R-218",
+                  "state": "active",
+                  "payload": { "quote": "R-218,E-71,1", "epistemic": "observed" },
+                  "actor": "audit",
+                  "ts": "2026-12-21T06:21:45+00:00"
+                }
+              ]
+            },
+            "src-16": {
+              "kind": "source",
+              "created_rev": 23,
+              "revisions": [
+                {
+                  "rev": 1,
+                  "title": "worker.log",
+                  "state": "unverified",
+                  "payload": {
+                    "statement": "14:02:00 R-218 E-71 attempt=1 request=A1\n14:02:05 A1 timeout after 5s\n14:02:06 R-218 E-71 attempt=2 request=A2",
+                    "fixture": true
+                  },
+                  "actor": "lead",
+                  "ts": "2026-12-21T06:21:46+00:00"
+                },
+                {
+                  "rev": 2,
+                  "title": "worker.log",
+                  "state": "verified",
+                  "payload": {
+                    "statement": "14:02:00 R-218 E-71 attempt=1 request=A1\n14:02:05 A1 timeout after 5s\n14:02:06 R-218 E-71 attempt=2 request=A2",
+                    "fixture": true,
+                    "verification": {
+                      "verdict": "verified",
+                      "report": "Matched the quoted IDs against the embedded fictional fixture."
+                    }
+                  },
+                  "actor": "audit",
+                  "ts": "2026-12-21T06:21:46+00:00"
+                }
+              ]
+            },
+            "obs-17": {
+              "kind": "observation",
+              "created_rev": 25,
+              "revisions": [
+                {
+                  "rev": 1,
+                  "title": "E-71 retried after a timeout",
+                  "state": "active",
+                  "payload": {
+                    "quote": "14:02:00 R-218 E-71 attempt=1 request=A1\n14:02:05 A1 timeout after 5s\n14:02:06 R-218 E-71 attempt=2 request=A2",
+                    "epistemic": "observed"
+                  },
+                  "actor": "trace",
+                  "ts": "2026-12-21T06:21:46+00:00"
+                }
+              ]
+            },
+            "src-18": {
+              "kind": "source",
+              "created_rev": 28,
+              "revisions": [
+                {
+                  "rev": 1,
+                  "title": "delivery.log",
+                  "state": "unverified",
+                  "payload": {
+                    "statement": "14:02:01 A1 mail=M41 delivered\n14:02:07 A2 mail=M42 delivered",
+                    "fixture": true
+                  },
+                  "actor": "lead",
+                  "ts": "2026-12-21T06:21:47+00:00"
+                },
+                {
+                  "rev": 2,
+                  "title": "delivery.log",
+                  "state": "verified",
+                  "payload": {
+                    "statement": "14:02:01 A1 mail=M41 delivered\n14:02:07 A2 mail=M42 delivered",
+                    "fixture": true,
+                    "verification": {
+                      "verdict": "verified",
+                      "report": "Matched the quoted IDs against the embedded fictional fixture."
+                    }
+                  },
+                  "actor": "audit",
+                  "ts": "2026-12-21T06:21:47+00:00"
+                }
+              ]
+            },
+            "obs-19": {
+              "kind": "observation",
+              "created_rev": 30,
+              "revisions": [
+                {
+                  "rev": 1,
+                  "title": "A1 and A2 both delivered",
+                  "state": "active",
+                  "payload": {
+                    "quote": "14:02:01 A1 mail=M41 delivered\n14:02:07 A2 mail=M42 delivered",
+                    "epistemic": "observed"
+                  },
+                  "actor": "trace",
+                  "ts": "2026-12-21T06:21:47+00:00"
+                },
+                {
+                  "rev": 2,
+                  "title": "A1 and A2 both delivered",
+                  "state": "retracted",
+                  "payload": {
+                    "quote": "14:02:01 A1 mail=M41 delivered\n14:02:07 A2 mail=M42 delivered",
+                    "epistemic": "observed",
+                    "retract_reason": "The delivery export mixed test and live records."
+                  },
+                  "actor": "audit",
+                  "ts": "2026-12-21T06:21:48+00:00"
+                }
+              ]
+            },
+            "c-20": {
+              "kind": "claim",
+              "created_rev": 31,
+              "revisions": [
+                {
+                  "rev": 1,
+                  "title": "The retry delivered M42",
+                  "state": "active",
+                  "payload": {
+                    "statement": "A1 delivered M41 before the timeout. The retry A2 delivered M42 for the same event E-71.",
+                    "epistemic": "inferred"
+                  },
+                  "actor": "trace",
+                  "ts": "2026-12-21T06:21:47+00:00"
+                }
+              ]
+            }
+          },
+          "edges": [
+            {
+              "id": "e1",
+              "type": "spawns",
+              "src": "origin-1",
+              "dst": "goal-2",
+              "src_rev": 1,
+              "dst_rev": 1,
+              "created_rev": 2
+            },
+            {
+              "id": "e2",
+              "type": "derives",
+              "src": "goal-2",
+              "dst": "q-3",
+              "src_rev": 1,
+              "dst_rev": 1,
+              "created_rev": 3
+            },
+            {
+              "id": "e3",
+              "type": "derives",
+              "src": "goal-2",
+              "dst": "q-4",
+              "src_rev": 1,
+              "dst_rev": 1,
+              "created_rev": 4
+            },
+            {
+              "id": "e4",
+              "type": "derives",
+              "src": "goal-2",
+              "dst": "q-5",
+              "src_rev": 1,
+              "dst_rev": 1,
+              "created_rev": 5
+            },
+            {
+              "id": "e5",
+              "type": "derives",
+              "src": "goal-2",
+              "dst": "q-6",
+              "src_rev": 1,
+              "dst_rev": 1,
+              "created_rev": 6
+            },
+            {
+              "id": "e6",
+              "type": "derives",
+              "src": "goal-2",
+              "dst": "q-7",
+              "src_rev": 1,
+              "dst_rev": 1,
+              "created_rev": 7
+            },
+            {
+              "id": "e7",
+              "type": "derives",
+              "src": "goal-2",
+              "dst": "q-8",
+              "src_rev": 1,
+              "dst_rev": 1,
+              "created_rev": 8
+            },
+            {
+              "id": "e8",
+              "type": "derives",
+              "src": "q-4",
+              "dst": "w-9",
+              "src_rev": 1,
+              "dst_rev": 1,
+              "created_rev": 9
+            },
+            {
+              "id": "e9",
+              "type": "derives",
+              "src": "q-5",
+              "dst": "w-10",
+              "src_rev": 1,
+              "dst_rev": 1,
+              "created_rev": 10
+            },
+            {
+              "id": "e10",
+              "type": "derives",
+              "src": "q-6",
+              "dst": "w-11",
+              "src_rev": 1,
+              "dst_rev": 1,
+              "created_rev": 11
+            },
+            {
+              "id": "e11",
+              "type": "derives",
+              "src": "q-7",
+              "dst": "w-12",
+              "src_rev": 1,
+              "dst_rev": 1,
+              "created_rev": 12
+            },
+            {
+              "id": "e12",
+              "type": "derives",
+              "src": "q-8",
+              "dst": "w-13",
+              "src_rev": 1,
+              "dst_rev": 1,
+              "created_rev": 13
+            },
+            { "id": "e13", "type": "depends_on", "src": "w-11", "dst": "w-10", "created_rev": 14 },
+            {
+              "id": "e14",
+              "type": "cites",
+              "src": "obs-15",
+              "dst": "src-14",
+              "src_rev": 1,
+              "dst_rev": 2,
+              "created_rev": 20
+            },
+            {
+              "id": "e15",
+              "type": "answers",
+              "src": "obs-15",
+              "dst": "q-3",
+              "src_rev": 1,
+              "dst_rev": 1,
+              "created_rev": 21
+            },
+            {
+              "id": "e16",
+              "type": "cites",
+              "src": "obs-17",
+              "dst": "src-16",
+              "src_rev": 1,
+              "dst_rev": 2,
+              "created_rev": 25
+            },
+            {
+              "id": "e17",
+              "type": "derives",
+              "src": "obs-17",
+              "dst": "q-4",
+              "src_rev": 1,
+              "dst_rev": 1,
+              "created_rev": 26
+            },
+            {
+              "id": "e18",
+              "type": "yields",
+              "src": "w-9",
+              "dst": "obs-19",
+              "src_rev": 2,
+              "dst_rev": 1,
+              "created_rev": 30
+            },
+            {
+              "id": "e19",
+              "type": "cites",
+              "src": "obs-19",
+              "dst": "src-18",
+              "src_rev": 1,
+              "dst_rev": 2,
+              "created_rev": 30
+            },
+            {
+              "id": "e20",
+              "type": "supports",
+              "src": "obs-17",
+              "dst": "c-20",
+              "src_rev": 1,
+              "dst_rev": 1,
+              "created_rev": 31
+            },
+            {
+              "id": "e21",
+              "type": "supports",
+              "src": "obs-19",
+              "dst": "c-20",
+              "src_rev": 1,
+              "dst_rev": 1,
+              "created_rev": 31
+            },
+            {
+              "id": "e22",
+              "type": "answers",
+              "src": "c-20",
+              "dst": "q-4",
+              "src_rev": 1,
+              "dst_rev": 1,
+              "created_rev": 32
+            }
+          ],
+          "acceptances": [],
+          "events": [
+            {
+              "rev": 1,
+              "cmd": "CreateGraph",
+              "ts": "2026-12-21T06:21:42+00:00",
+              "node": "origin-1",
+              "kind": "origin"
+            },
+            { "rev": 2, "cmd": "AddNode", "ts": "2026-12-21T06:21:42+00:00", "node": "goal-2", "kind": "goal" },
+            { "rev": 3, "cmd": "AddNode", "ts": "2026-12-21T06:21:42+00:00", "node": "q-3", "kind": "question" },
+            { "rev": 4, "cmd": "AddNode", "ts": "2026-12-21T06:21:43+00:00", "node": "q-4", "kind": "question" },
+            { "rev": 5, "cmd": "AddNode", "ts": "2026-12-21T06:21:43+00:00", "node": "q-5", "kind": "question" },
+            { "rev": 6, "cmd": "AddNode", "ts": "2026-12-21T06:21:43+00:00", "node": "q-6", "kind": "question" },
+            { "rev": 7, "cmd": "AddNode", "ts": "2026-12-21T06:21:43+00:00", "node": "q-7", "kind": "question" },
+            { "rev": 8, "cmd": "AddNode", "ts": "2026-12-21T06:21:43+00:00", "node": "q-8", "kind": "question" },
+            { "rev": 9, "cmd": "AddNode", "ts": "2026-12-21T06:21:43+00:00", "node": "w-9", "kind": "work" },
+            { "rev": 10, "cmd": "AddNode", "ts": "2026-12-21T06:21:44+00:00", "node": "w-10", "kind": "work" },
+            { "rev": 11, "cmd": "AddNode", "ts": "2026-12-21T06:21:44+00:00", "node": "w-11", "kind": "work" },
+            { "rev": 12, "cmd": "AddNode", "ts": "2026-12-21T06:21:44+00:00", "node": "w-12", "kind": "work" },
+            { "rev": 13, "cmd": "AddNode", "ts": "2026-12-21T06:21:44+00:00", "node": "w-13", "kind": "work" },
+            {
+              "rev": 14,
+              "cmd": "Link",
+              "ts": "2026-12-21T06:21:44+00:00",
+              "edge": "e13",
+              "type": "depends_on",
+              "src": "w-11",
+              "dst": "w-10",
+              "actor": "lead"
+            },
+            {
+              "rev": 15,
+              "cmd": "SetState",
+              "ts": "2026-12-21T06:21:44+00:00",
+              "node": "w-10",
+              "state": "running"
+            },
+            {
+              "rev": 16,
+              "cmd": "SetState",
+              "ts": "2026-12-21T06:21:45+00:00",
+              "node": "w-13",
+              "state": "running"
+            },
+            {
+              "rev": 17,
+              "cmd": "SetState",
+              "ts": "2026-12-21T06:21:45+00:00",
+              "node": "w-13",
+              "state": "blocked"
+            },
+            { "rev": 18, "cmd": "AddNode", "ts": "2026-12-21T06:21:45+00:00", "node": "src-14", "kind": "source" },
+            {
+              "rev": 19,
+              "cmd": "VerifySource",
+              "ts": "2026-12-21T06:21:45+00:00",
+              "node": "src-14",
+              "state": "verified"
+            },
+            {
+              "rev": 20,
+              "cmd": "AddNode",
+              "ts": "2026-12-21T06:21:45+00:00",
+              "node": "obs-15",
+              "kind": "observation"
+            },
+            {
+              "rev": 21,
+              "cmd": "Link",
+              "ts": "2026-12-21T06:21:45+00:00",
+              "edge": "e15",
+              "type": "answers",
+              "src": "obs-15",
+              "dst": "q-3",
+              "actor": "audit"
+            },
+            {
+              "rev": 22,
+              "cmd": "SetState",
+              "ts": "2026-12-21T06:21:46+00:00",
+              "node": "q-3",
+              "state": "answered"
+            },
+            { "rev": 23, "cmd": "AddNode", "ts": "2026-12-21T06:21:46+00:00", "node": "src-16", "kind": "source" },
+            {
+              "rev": 24,
+              "cmd": "VerifySource",
+              "ts": "2026-12-21T06:21:46+00:00",
+              "node": "src-16",
+              "state": "verified"
+            },
+            {
+              "rev": 25,
+              "cmd": "AddNode",
+              "ts": "2026-12-21T06:21:46+00:00",
+              "node": "obs-17",
+              "kind": "observation"
+            },
+            {
+              "rev": 26,
+              "cmd": "Link",
+              "ts": "2026-12-21T06:21:46+00:00",
+              "edge": "e17",
+              "type": "derives",
+              "src": "obs-17",
+              "dst": "q-4",
+              "actor": "lead"
+            },
+            { "rev": 27, "cmd": "SetState", "ts": "2026-12-21T06:21:46+00:00", "node": "w-9", "state": "running" },
+            { "rev": 28, "cmd": "AddNode", "ts": "2026-12-21T06:21:47+00:00", "node": "src-18", "kind": "source" },
+            {
+              "rev": 29,
+              "cmd": "VerifySource",
+              "ts": "2026-12-21T06:21:47+00:00",
+              "node": "src-18",
+              "state": "verified"
+            },
+            {
+              "rev": 30,
+              "cmd": "AddNode",
+              "ts": "2026-12-21T06:21:47+00:00",
+              "node": "obs-19",
+              "kind": "observation"
+            },
+            { "rev": 31, "cmd": "AddNode", "ts": "2026-12-21T06:21:47+00:00", "node": "c-20", "kind": "claim" },
+            {
+              "rev": 32,
+              "cmd": "Link",
+              "ts": "2026-12-21T06:21:47+00:00",
+              "edge": "e22",
+              "type": "answers",
+              "src": "c-20",
+              "dst": "q-4",
+              "actor": "trace"
+            },
+            { "rev": 33, "cmd": "SetState", "ts": "2026-12-21T06:21:47+00:00", "node": "w-9", "state": "done" },
+            {
+              "rev": 34,
+              "cmd": "SetState",
+              "ts": "2026-12-21T06:21:48+00:00",
+              "node": "q-4",
+              "state": "answered"
+            },
+            {
+              "rev": 35,
+              "cmd": "RetractEvidence",
+              "ts": "2026-12-21T06:21:48+00:00",
+              "node": "obs-19",
+              "state": "retracted"
+            }
+          ]
+        },
+        "steps": [
+          {
+            "label": "Ready",
+            "note": "The worker retried. Did both attempts reach the inbox?",
+            "revision": 26,
+            "commands": []
+          },
+          {
+            "label": "Start",
+            "note": "Trace takes w-9. The question stays open while its work runs.",
+            "revision": 27,
+            "commands": ["python3 egraph.py receipts.json --actor trace state w-9 running"]
+          },
+          {
+            "label": "Observe",
+            "note": "Two delivery IDs rule out a repeated log line. The agent still owes an answer.",
+            "revision": 30,
+            "commands": [
+              "python3 egraph.py receipts.json --actor lead add source --title delivery.log --payload '{\"statement\":\"14:02:01 A1 mail=M41 delivered\\n14:02:07 A2 mail=M42 delivered\",\"fixture\":true}'",
+              "python3 egraph.py receipts.json --actor audit verify-source src-18 verified --report 'Matched the quoted IDs against the embedded fictional fixture.'",
+              "python3 egraph.py receipts.json --actor trace add observation --title 'A1 and A2 both delivered' --quote '14:02:01 A1 mail=M41 delivered\n14:02:07 A2 mail=M42 delivered' --cites src-18 --by w-9"
+            ]
+          },
+          {
+            "label": "Link",
+            "note": "The agent linked an answer. A reviewer must check both sources before closing q-4.",
+            "revision": 33,
+            "commands": [
+              "python3 egraph.py receipts.json --actor trace add claim --title 'The retry delivered M42' --supports obs-17,obs-19 --payload '{\"statement\":\"A1 delivered M41 before the timeout. The retry A2 delivered M42 for the same event E-71.\"}'",
+              "python3 egraph.py receipts.json --actor trace link answers c-20 q-4",
+              "python3 egraph.py receipts.json --actor trace state w-9 done"
+            ]
+          },
+          {
+            "label": "Close",
+            "note": "The reviewer closed q-4. The reproduction and prevention tests remain open.",
+            "revision": 34,
+            "commands": ["python3 egraph.py receipts.json --actor lead state q-4 answered"]
+          },
+          {
+            "label": "Retract",
+            "note": "A retracted observation puts q-4 back in review. Its stored state is still answered.",
+            "revision": 35,
+            "commands": [
+              "python3 egraph.py receipts.json --actor audit retract obs-19 --reason 'The delivery export mixed test and live records.'"
+            ]
+          }
+        ]
+      }
+    </script>
+    <script>
+      const { full, steps } = JSON.parse(document.querySelector("#data").textContent);
+      const $ = (id) => document.getElementById(id);
+      const esc = (s) =>
+        String(s)
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;");
+      const symbols = {
+        graph:
+          '<path d="M6 7v10m2-9 8 4m-8 5 8-4"/><circle cx="6" cy="5" r="3"/><circle cx="6" cy="19" r="3"/><circle cx="18" cy="12" r="3"/>',
+        board: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 4v16m6-16v16"/>',
+        issue: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6m-6 4h6m-6 4h3"/>',
+        download: '<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',
+        right: '<path d="M3 12h17m-6-6 6 6-6 6"/>',
+        left: '<path d="M21 12H4m6-6-6 6 6 6"/>',
+        link: '<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 1 0-7-7l-2 2m3 6a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/>',
+        copy: '<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 5V3H4v12h1"/>',
+        agent: '<rect x="3" y="6" width="18" height="14" rx="4"/><path d="M12 6V2M8 11v2m8-2v2m-7 3h6"/>',
+        terminal: '<path d="m4 6 6 6-6 6m9 0h7"/>',
+        Ready: '<circle cx="12" cy="12" r="9" stroke-dasharray="4 3"/>',
+        "In progress": '<circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 6a6 6 0 0 1 0 12Z"/>',
+        Blocked: '<circle cx="12" cy="12" r="9"/><path d="M6 18 18 6"/>',
+        Review: '<path d="M1 12q11-16 22 0-11 16-22 0Z"/><circle cx="12" cy="12" r="3"/>',
+        Answered: '<circle cx="12" cy="12" r="9"/><path d="m7.5 12 3 3 6-6"/>',
+        close: '<path d="m5 5 14 14M5 19 19 5"/>',
+      };
+      const icon = (key, size = 17) =>
+        `<svg width="${size}" height="${size}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true">${symbols[key]}</svg>`;
+      const colors = {
+        Ready: ["#495d68", "#edf0f2"],
+        "In progress": ["#185ba1", "#eaf3ff"],
+        Blocked: ["#ab3824", "#ffede7"],
+        Review: ["#8b5307", "#fff2d4"],
+        Answered: ["#046951", "#dff5eb"],
+        goal: ["#523f91", "#f0ecfe"],
+        origin: ["#3f545f", "#edf2f3"],
+        question: ["#174f89", "#e6f1ff"],
+        work: ["#6745a0", "#f0ebfa"],
+        observation: ["#05684f", "#e3f6ee"],
+        source: ["#485e67", "#edf2f4"],
+        claim: ["#87530e", "#fff1ce"],
+      };
+      const rules = {
+        Ready: "Work is open and its prerequisites are done.",
+        "In progress": "An agent is running linked work.",
+        Blocked: "Work is blocked or a prerequisite is unfinished.",
+        Review: "A proposed answer needs checking, or its evidence changed.",
+        Answered: "The question is answered and its evidence still holds.",
+      };
+      const tone = (k) => `--tone:${colors[k][0]};--pale:${colors[k][1]}`;
+      const pill = (k) => `<span class="pill" style="${tone(k)}">${icon(k, 16)}${k}</span>`;
+      const titleCase = (s) => s[0].toUpperCase() + s.slice(1);
+      let step = 3,
+        tab = "graph",
+        selected = "q-4",
+        data,
+        nodes,
+        edges;
+      const ids = (kind) => Object.keys(nodes).filter((id) => nodes[id].kind === kind);
+      const here = (id) => nodes[id].revisions.at(-1);
+      const state = (id) => here(id).state;
+      const title = (id) => (id === "origin-1" ? here(id).payload.statement : here(id).title);
+      const incoming = (id, rel) => edges.filter((e) => e.dst === id && e.type === rel).map((e) => e.src);
+      const outgoing = (id, rel) => edges.filter((e) => e.src === id && e.type === rel).map((e) => e.dst);
+      const adjacent = (id) => edges.filter((e) => e.src === id || e.dst === id);
+      const opposite = (id, e) => (e.src === id ? e.dst : e.src);
+      const ref = (id, revision = false) =>
+        `<button class="ref" style="${tone(nodes[id].kind)}" data-node="${id}">${id}${revision ? "@" + here(id).rev : ""}</button>`;
+
+      // Rebuild each snapshot from the CLI event log. This fixture uses add, link,
+      // verify-source, state and retract, so every event with a node adds one revision.
+      function snapshot(r) {
+        const events = full.events.filter((e) => e.rev <= r);
+        const nodes = {},
+          counts = {};
+        for (const e of events) if (e.node) counts[e.node] = (counts[e.node] || 0) + 1;
+        for (const [id, n] of Object.entries(full.nodes)) {
+          if (n.created_rev <= r) nodes[id] = { ...n, revisions: n.revisions.slice(0, counts[id]) };
+        }
+        return {
+          ...full,
+          revision: r,
+          counter: Object.keys(nodes).length,
+          nodes,
+          edges: full.edges.filter((e) => e.created_rev <= r),
+          events,
+        };
+      }
+      function stale(id) {
+        if (state(id) === "retracted") return true;
+        return edges.some(
+          (e) =>
+            e.dst === id &&
+            ["answers", "supports"].includes(e.type) &&
+            (e.src_rev !== here(e.src).rev || stale(e.src)),
+        );
+      }
+      // The example has at most one direct work item and one proposed answer per question.
+      function issue(id) {
+        const work = outgoing(id, "derives").find((n) => nodes[n].kind === "work");
+        const answer = incoming(id, "answers")[0];
+        const dep = work && outgoing(work, "depends_on").find((d) => state(d) !== "done");
+        const staleAnswer = answer && stale(id);
+        const lane = staleAnswer
+          ? "Review"
+          : state(id) === "answered" && answer
+            ? "Answered"
+            : answer
+              ? "Review"
+              : dep || (work && state(work) === "blocked")
+                ? "Blocked"
+                : work && state(work) === "running"
+                  ? "In progress"
+                  : "Ready";
+        const triggers = incoming(id, "derives").filter((n) => nodes[n].kind === "observation");
+        const results = work ? outgoing(work, "yields") : [];
+        const support = answer ? (nodes[answer].kind === "claim" ? incoming(answer, "supports") : [answer]) : [];
+        const evidence = [...new Set([...triggers, ...results, ...support])];
+        const sources = evidence.flatMap((o) => outgoing(o, "cites"));
+        const owner = work && state(work) !== "open" ? here(work).actor : null;
+        const reason = staleAnswer
+          ? "Delivery evidence was withdrawn. Recheck the answer."
+          : answer
+            ? title(answer) + "."
+            : dep
+              ? `Waiting for ${dep} to finish the delay test.`
+              : lane === "Blocked"
+                ? here(work).payload.note
+                : title(work) + ".";
+        return { id, lane, work, answer, dep, evidence, sources, owner, reason, staleAnswer: !!staleAnswer };
+      }
+      function action(q) {
+        if (q.staleAnswer)
+          return [
+            "Reopen the question and request a clean export. Create new work because w-9 is already done.",
+            `state ${q.id} open`,
+          ];
+        if (q.lane === "Review")
+          return [
+            "Check that A1 and A2 belong to E-71 and delivered different mail IDs. Close only if both records agree.",
+            `state ${q.id} answered`,
+          ];
+        if (q.lane === "Answered")
+          return [
+            "The answer has evidence. Check the remaining questions before accepting the goal.",
+            "frontier --limit 3",
+          ];
+        if (q.dep)
+          return [`Check ${q.dep} first. Start ${q.work} only once the prerequisite is done.`, `brief ${q.dep}`];
+        if (q.lane === "Blocked")
+          return [
+            "Wait for the export. Once available, reopen the work before starting it again.",
+            `state ${q.work} open`,
+          ];
+        if (q.lane === "Ready")
+          return [
+            "Have the graph owner assign this work to one agent. Read the question brief before collecting evidence.",
+            `state ${q.work} running`,
+          ];
+        return [
+          q.evidence.length === 2
+            ? "Join the worker and delivery records, then link a supported claim to this question."
+            : "Return observations with their source and work IDs. The graph owner records the findings.",
+          `brief ${q.id}`,
+        ];
+      }
+      const command = (q) => `python3 egraph.py receipts.json ${action(q)[1]}`;
+      function handoff(q) {
+        const direct = adjacent(q.id);
+        const included = new Set([q.id, ...direct.map((e) => opposite(q.id, e)), ...q.evidence, ...q.sources]);
+        if (q.dep) included.add(q.dep);
+        return {
+          graph: "receipts.json",
+          revision: data.revision,
+          issue: q.id,
+          lane: q.lane,
+          next: action(q)[0],
+          command: command(q),
+          nodes: [...included].map((id) => ({ id, kind: nodes[id].kind, ...here(id) })),
+          links: edges.filter((e) => included.has(e.src) && included.has(e.dst)),
+        };
+      }
+      function boardView() {
+        const issues = ids("question").map(issue);
+        const card = (q) => `<button data-issue="${q.id}" class="card ${selected === q.id ? "selected" : ""}">
+  <span class="stretch row between"><span class="id">${q.id}</span><span class="meta">${icon("link", 14)} ${adjacent(q.id).length} links</span></span>
+  <strong>${title(q.id)}</strong>
+  <span class="reason">${q.reason}</span>
+  <span class="agent stretch"><span class="row">${icon("agent", 16)} ${q.owner ? titleCase(q.owner) : q.answer ? titleCase(here(q.answer).actor) : "Unassigned"}</span>
+   <code>${q.work || q.answer}</code></span></button>`;
+        return `<div class="board">${Object.keys(rules)
+          .map((lane) => {
+            const items = issues.filter((q) => q.lane === lane);
+            return `<section class="lane" style="${tone(lane)}"><div class="row between lane-head">
+    <div class="row" style="color:var(--tone)">${icon(lane, 19)}<h2>${lane}</h2></div>
+    <span class="count">${items.length}</span></div>
+    ${items.map(card).join("") || '<div class="blank">No questions</div>'}</section>`;
+          })
+          .join("")}</div>
+ <div class="panel rulebox"><div class="caption"><strong class="eyebrow">How an agent places a card</strong><span>One card per question &nbsp;·&nbsp; Read the linked nodes on every refresh</span></div>
+ <div class="rules">${Object.entries(rules)
+   .map(
+     ([lane, rule]) =>
+       `<div><div class="row" style="color:${colors[lane][0]}">${icon(lane)} ${lane}</div><p>${rule}</p></div>`,
+   )
+   .join("")}</div></div>`;
+      }
+
+      function edgeRow(id, e, compact = false) {
+        const target = opposite(id, e);
+        return `<button class="linkrow" data-node="${target}">
+   <span class="rel">${icon(e.src === id ? "right" : "left", 16)}${e.type}</span>
+   <span class="ref" style="${tone(nodes[target].kind)}">${target}${compact ? "" : "@" + here(target).rev}</span>
+   <b>${title(target)}</b>${compact ? "" : `<span class="meta">${state(target)}</span>`}</button>`;
+      }
+      function proof(id, q) {
+        const o = here(id),
+          src = outgoing(id, "cites")[0],
+          bad = o.state === "retracted";
+        const relation =
+          q.answer === id
+            ? "answers " + q.id
+            : q.answer
+              ? "supports " + q.answer
+              : outgoing(id, "derives").includes(q.id)
+                ? "derives " + q.id
+                : "produced by " + q.work;
+        return `<article class="proof"><div class="row">${ref(id, true)}<span class="small">${relation}</span></div>
+ <h3>${title(id)}</h3>${bad ? `<div class="warning">Retracted · ${o.payload.retract_reason}</div>` : ""}
+ <pre>${esc(o.payload.quote)}</pre>
+ <div class="row citation"><span class="small">cites</span>${ref(src)}<button data-node="${src}">${title(src)} ↗</button></div></article>`;
+      }
+      function issueView() {
+        const q = issue(selected);
+        const links = adjacent(q.id);
+        const next = action(q);
+        const a = q.answer && here(q.answer);
+        return `<div class="issue"><div class="panel">
+  <div class="section">
+   <div class="row between"><div class="meta"><span class="id">${q.id}</span>${pill(q.lane)}</div>
+   <button class="inline" data-tab="graph">See in graph ${icon("right")}</button></div>
+   <h2 class="heading">${title(q.id)}</h2>
+   <p>${here(q.id).payload.statement}</p>
+  </div>
+  <div class="section">
+    <div class="row between" style="margin-bottom:10px"><h3>Direct links</h3><span class="small">Arrows relative to ${q.id}</span></div>
+    ${links.map((e) => edgeRow(q.id, e)).join("")}
+  </div>
+  <div class="section">
+   <h2>${q.staleAnswer ? "Evidence needs review" : a ? "Evidence behind the answer" : "Linked evidence"}</h2>
+   <p>${q.staleAnswer ? "The claim still exists, but one of its two supporting observations was retracted." : a ? a.payload.statement || a.title + "." : q.evidence.length ? "The worker log shows a retry. Check the delivery IDs before answering." : "No observations yet. " + q.reason}</p>
+   ${q.evidence.length ? `<div class="evidence">${q.evidence.map((id) => proof(id, q)).join("")}</div>` : ""}
+   ${q.dep ? `<div class="row warning">${ref(q.work)} depends on ${ref(q.dep)} <span class="small">${state(q.dep)}</span></div>` : ""}
+  </div>
+ </div>
+ <aside class="sidebar">
+  <div class="panel"><div class="section"><h2>Agent handoff</h2>
+   <dl class="dl">
+    <dt>Question state</dt><dd class="mono">${state(q.id)}</dd>
+    <dt>Work</dt><dd>${q.work ? `${ref(q.work)} &nbsp;${state(q.work)}` : "No work node"}</dd>
+    <dt>Work agent</dt><dd>${q.owner ? titleCase(q.owner) : "Unassigned"}</dd>
+    <dt>Current answer</dt><dd>${a ? `${ref(q.answer)} &nbsp;${q.staleAnswer ? "Flagged" : q.lane === "Answered" ? "Accepted" : "Proposed"}` : "None"}</dd>
+   </dl></div>
+   <div class="section next"><h2>${q.lane === "Review" ? "Next action for the reviewer" : "Next action for the agent"}</h2>
+   <p>${next[0]}</p><pre class="cmd">${command(q)}</pre>
+   <div class="row between" style="flex-wrap:wrap"><button class="inline" data-action="copyCmd">${icon("copy", 15)} Copy command</button>
+   ${q.id === "q-4" && step === 3 ? `<button class="btn primary" data-step="4">Preview closure ${icon("right")}</button>` : ""}</div>
+   </div></div>
+   <div class="panel section"><h2>Context for another agent</h2>
+   <p class="small">Pass the question, its neighbors and the cited evidence. Keep one writer for the graph.</p>
+   <div class="actions" style="margin-top:12px"><button class="btn" data-action="inspect">View handoff</button><button class="btn" data-action="copy">${icon("copy", 15)} Copy JSON</button></div>
+   </div>
+ </aside></div>`;
+      }
+      function dialog(label, content) {
+        $("dialog").innerHTML =
+          `<div class="caption"><strong class="eyebrow" id="dialog-title">${label}</strong><button class="btn" data-action="close" aria-label="Close">${icon("close")}</button></div><div class="pad">${content}</div>`;
+        if (!$("dialog").open) $("dialog").showModal();
+        $("dialog").scrollTop = 0;
+        $("dialog").querySelector("button").focus();
+      }
+      function inspect(id) {
+        const n = here(id),
+          p = n.payload;
+        const description = p.quote || p.statement || p.note || "";
+        dialog(
+          `${nodes[id].kind} &nbsp; / &nbsp; ${id}@${n.rev}`,
+          `
+  <h2>${title(id)}</h2><p>${n.state} &nbsp;·&nbsp; ${n.actor}</p>
+  ${description ? `<pre class="cmd">${esc(description)}</pre>` : ""}
+  ${p.retract_reason ? `<p class="warning">${p.retract_reason}</p>` : ""}
+  ${p.verification ? `<p>${p.verification.report}</p>` : ""}
+  <div class="eyebrow" style="margin:20px 0 8px">Links from and to ${id}</div>
+  ${adjacent(id)
+    .map((e) => edgeRow(id, e, true))
+    .join("")}
+  ${nodes[id].kind === "question" ? `<button class="btn primary" data-issue="${id}">Open issue ${icon("right")}</button>` : ""}
+ `,
+        );
+      }
+
+      // Positions are fixed for this case so nodes stay put during the replay.
+      // Edges, direction, status, text and inspections come from the current snapshot.
+      const pos = {
+        "origin-1": [18, 132, 181],
+        "goal-2": [18, 291, 181],
+        "q-4": [301, 66, 214],
+        "w-9": [608, 18, 182],
+        "c-20": [608, 114, 182],
+        "obs-19": [893, 18, 181],
+        "src-18": [1154, 18, 156],
+        "obs-17": [893, 114, 181],
+        "src-16": [1154, 114, 156],
+        "q-3": [301, 210, 214],
+        "obs-15": [608, 210, 182],
+        "src-14": [893, 210, 181],
+        "q-5": [301, 296, 214],
+        "w-10": [608, 296, 182],
+        "q-6": [301, 382, 214],
+        "w-11": [608, 382, 182],
+        "q-7": [301, 468, 214],
+        "w-12": [608, 468, 182],
+        "q-8": [301, 554, 214],
+        "w-13": [608, 554, 182],
+      };
+      const metrics = document.createElement("canvas").getContext("2d");
+      function textLines(s, w) {
+        metrics.font = "600 14px Arial";
+        const parts = [""];
+        for (const word of s.split(" ")) {
+          const test = (parts.at(-1) + " " + word).trim();
+          if (metrics.measureText(test).width > w && parts.at(-1)) parts.push(word);
+          else parts[parts.length - 1] = test;
+        }
+        return parts;
+      }
+      function nodeView(id) {
+        const [x, y, w] = pos[id],
+          kind = nodes[id].kind;
+        const q = kind === "question" ? issue(id) : null;
+        const tag = q ? q.lane : state(id);
+        const bad = state(id) === "retracted" || (kind === "claim" && stale(id));
+        const [color, pale] = colors[bad ? "Blocked" : kind];
+        const lines = textLines(title(id), w - 22);
+        const focused = id === selected;
+        const nodeColor = bad ? color : focused ? "#164981" : "#1b333d";
+        const linkAction = kind === "question" ? "issue" : "node";
+        return `<g transform="translate(${x} ${y})" class="node" role="button" tabindex="0" data-${linkAction}="${id}">
+  <rect class="box" width="${w}" height="70" rx="8" fill="${focused ? pale : "#fff"}" stroke="${focused ? color : bad ? "#cd6846" : "#bdcacb"}" stroke-width="${focused ? 2 : 1.1}"/>
+  <rect x="10" y="8" width="${id.length * 7.5 + 14}" height="19" rx="4" fill="${focused ? color : pale}"/>
+  <text x="17" y="22" font-family="var(--mono)" font-size="12.5" font-weight="bold" fill="${focused ? "white" : color}">${id}</text>
+  <text x="${w - 11}" y="22" text-anchor="end" font-family="var(--sans)" font-size="12" font-weight="600" fill="${q ? colors[tag][0] : bad ? color : "#596c70"}">${bad && kind === "claim" ? "stale" : tag}</text>
+  <text x="11" y="${lines.length === 1 ? 51 : 43}" fill="${nodeColor}" font-family="Arial,sans-serif" font-size="14" font-weight="600">${lines.map((s, i) => `<tspan x="11" dy="${i ? 17 : 0}">${esc(s)} </tspan>`).join("")}</text>
+ </g>`;
+      }
+      function drawEdge(e) {
+        const [x, y, w] = pos[e.src],
+          [xx, yy, ww] = pos[e.dst];
+        const mid = y + 35,
+          dest = yy + 35;
+        const direction = xx > x ? 1 : -1;
+        const from = direction === 1 ? x + w : x,
+          to = direction === 1 ? xx - 3 : xx + ww + 3;
+        let path = `M${from} ${mid}H${to}`,
+          tx = (from + to) / 2,
+          ty = mid;
+        const tag = e.type;
+        if (tag === "spawns") {
+          path = "M108 202V288";
+          tx = 108;
+          ty = 244;
+        } else if (e.src === "goal-2") {
+          path = `M199 326H221V${dest}H298`;
+          tx = 258;
+          ty = dest;
+        } else if (tag === "depends_on") {
+          path = "M790 417H821Q830 417 830 408V340Q830 331 821 331H793";
+          tx = 832;
+          ty = 374;
+        } else if (e.src === "obs-17" && tag === "derives") {
+          path = "M984 184V190Q984 197 977 197H415Q408 197 408 190V139";
+          tx = 699;
+          ty = 197;
+        } else if (e.src === "q-4") {
+          path = "M515 87H528Q535 87 535 80V60Q535 53 542 53H605";
+          tx = 569;
+          ty = 53;
+        } else if (e.dst === "q-4") {
+          path = "M608 149H542Q535 149 535 142V121Q535 114 528 114H518";
+          tx = 569;
+          ty = 149;
+        } else if (e.src === "obs-19" && tag === "supports") {
+          path = "M927 88V96Q927 103 920 103H817Q810 103 810 110V122Q810 129 803 129H793";
+          tx = 857;
+          ty = 103;
+        }
+        const broken =
+          (nodes[e.src].kind === "observation" && state(e.src) === "retracted") ||
+          (tag === "answers" && stale(e.dst));
+        const ink = broken
+          ? "#b73d26"
+          : tag === "answers"
+            ? "#94601e"
+            : tag === "depends_on"
+              ? "#aa422d"
+              : tag === "supports"
+                ? "#086f59"
+                : "#586e77";
+        return `<g><title>${e.id} · ${e.src} ${tag} ${e.dst}</title><path d="${path}" fill="none" stroke="${ink}" stroke-linejoin="round" stroke-width="1.5" ${tag === "depends_on" || broken ? 'stroke-dasharray="4 3"' : ""} marker-end="url(#tip-${tag})"/>
+ <text x="${tx}" y="${ty + 4}" fill="${ink}" text-anchor="middle" font-family="var(--mono)" font-size="11.7" stroke="#fdfdfb" stroke-width="5" paint-order="stroke" stroke-linejoin="round">${tag}</text></g>`;
+      }
+      function graphView() {
+        const markers = [...new Set(edges.map((e) => e.type))]
+          .map(
+            (t) =>
+              `<marker id="tip-${t}" orient="auto" markerWidth="6" markerHeight="6" refX="5" refY="3"><path d="M0 0 6 3 0 6Z" fill="${t === "answers" ? "#94601e" : t === "depends_on" ? "#aa422d" : t === "supports" ? "#086f59" : "#586e77"}"/></marker>`,
+          )
+          .join("");
+        const key = ["question", "work", "claim", "observation", "source", "goal"]
+          .map((k) => `<span class="key" style="${tone(k)}"><i></i>${titleCase(k)}</span>`)
+          .join("");
+        const q = issue(selected);
+        const explanation =
+          q.lane === "Review" && !q.staleAnswer
+            ? [
+                "The claim points back to q-4.",
+                "Both observations support the claim.",
+                "Each observation cites a different log.",
+              ]
+            : textLines(q.reason, 310);
+        const annotation = `<g transform="translate(917 345)"><rect rx="9" width="390" height="202" fill="#f2f5f2" stroke="#cfd9d4"/>
+ <text x="22" y="31" font-family="var(--mono)" font-size="12.5" font-weight="bold" fill="#45616a">AGENT VIEW  /  ${selected.toUpperCase()}</text>
+ <text x="22" y="64" font-size="21" font-weight="bold" fill="${colors[q.lane][0]}">${q.lane}</text>
+ <text x="22" y="92" font-size="15" fill="#324b52">${explanation.map((line, i) => `<tspan x="22" dy="${i ? 21 : 0}">${esc(line)}</tspan>`).join("")}</text>
+ <path d="M22 155H368" stroke="#cedad6"/><text x="22" y="182" font-family="var(--mono)" font-size="12.6" fill="#254b55">python3 egraph.py receipts.json brief ${selected}</text></g>`;
+        return `<div class="panel">
+  <div class="caption"><div class="legend">${key}</div><span class="hint"><span class="pan">Scroll sideways to explore. </span>Select a question to open its issue. Other nodes show their links.</span></div>
+  <div class="graph-panel" tabindex="0" aria-label="Scrollable investigation graph"><div class="canvas">
+   <svg viewBox="0 0 1330 642" role="group" aria-label="Investigation graph with directed links">
+   <defs>${markers}</defs>${edges.map(drawEdge).join("")}${Object.keys(pos)
+     .filter((id) => nodes[id])
+     .map(nodeView)
+     .join("")}${annotation}</svg>
+  </div></div></div>`;
+      }
+
+      function render() {
+        const stage = steps[step];
+        data = snapshot(stage.revision);
+        ({ nodes, edges } = data);
+        $("tabs").innerHTML = ["graph", "board", "issue"]
+          .map(
+            (key) =>
+              `<button data-tab="${key}" ${tab === key ? 'aria-current="page"' : ""}>${icon(key, 19)}${titleCase(key)}${key === "issue" ? " · " + selected : ""}</button>`,
+          )
+          .join("");
+        $("download").innerHTML = icon("download") + " Export JSON";
+        $("subtitle").textContent = {
+          graph: "Why did order R-218 get two receipts? Follow the work from the question to the mail logs.",
+          board: "Each question is one issue. Its links to work, dependencies and evidence determine its lane.",
+          issue: "The issue body comes from the question’s links. Each finding leads back to its source.",
+        }[tab];
+        const list = ids("question").map(issue);
+        const stats =
+          tab === "graph"
+            ? [Object.keys(nodes).length + " nodes", edges.length + " links"]
+            : tab === "board"
+              ? [list.length + " questions", list.filter((q) => q.lane === "Answered").length + " answered"]
+              : [selected + "@" + here(selected).rev, adjacent(selected).length + " direct links"];
+        $("tools").innerHTML =
+          `<div class="stat">${stats.map((v) => `<span>${v}</span>`).join("<i></i>")}<i></i><b>rev ${stage.revision}</b></div>`;
+        $("view").innerHTML = tab === "graph" ? graphView() : tab === "board" ? boardView() : issueView();
+        $("replay").innerHTML = `<div class="timeline"><span class="eyebrow">Replay &nbsp; / &nbsp; q-4</span>
+  <div class="steps">${steps.map((s, n) => `<button class="step" data-step="${n}" ${n === step ? 'aria-current="step"' : ""}><span>${n + 1}</span>${s.label}</button>`).join("<i></i>")}</div>
+  <button data-action="commands" class="btn">${icon("terminal")} Commands</button></div>
+  <div class="foot"><span aria-live="polite"><code>r${stage.revision}</code>${stage.note}</span>${pill(issue("q-4").lane)}</div>`;
+        document.title = `${titleCase(tab)} · Duplicate receipts · r${data.revision}`;
+      }
+      function navigate(newTab, question = selected, n = step) {
+        const switchView = tab !== newTab;
+        location.hash = `${newTab}/${question}/${n + 1}`;
+        if (switchView) window.scrollTo(0, 0);
+      }
+      function route() {
+        const [view, id, phase] = location.hash.slice(1).split("/");
+        tab = ["graph", "board", "issue"].includes(view) ? view : "graph";
+        selected = full.nodes[id]?.kind === "question" ? id : "q-4";
+        step = steps[Number(phase) - 1] ? Number(phase) - 1 : 3;
+        render();
+      }
+      function showCommands() {
+        const prev = step ? steps[step - 1].revision : data.revision;
+        const cmds = step ? steps[step].commands.join("\n\n") : "python3 egraph.py receipts.json brief q-4";
+        dialog(
+          "Replay commands  /  q-4",
+          `<h2>${steps[step].label} · r${data.revision}</h2>
+ <p>Export the graph at r${prev} as <code>receipts.json</code> beside <code>egraph.py</code>. Run these commands in order on a copy. The replay uses the CLI history and never writes to your files.</p>
+ <pre class="cmd">${esc(cmds)}</pre>
+ <button class="btn" data-action="copyCode">${icon("copy")} Copy commands</button>`,
+        );
+      }
+      function showHandoff() {
+        dialog(
+          "Agent handoff  /  " + selected,
+          `<h2>${title(selected)}</h2><pre class="cmd">${esc(JSON.stringify(handoff(issue(selected)), null, 2))}</pre><button class="btn" data-action="copy">${icon("copy")} Copy JSON</button>`,
+        );
+      }
+      async function copy(value) {
+        try {
+          await navigator.clipboard.writeText(value);
+          $("status").textContent = "Copied";
+          setTimeout(() => ($("status").textContent = ""), 1500);
+        } catch {
+          dialog("Copy this text", `<pre class="cmd" tabindex="0">${esc(value)}</pre>`);
+          const range = document.createRange();
+          range.selectNodeContents($("dialog").querySelector("pre"));
+          window.getSelection().removeAllRanges();
+          window.getSelection().addRange(range);
+        }
+      }
+      function download() {
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(
+          new Blob([JSON.stringify(data, null, 1) + "\n"], { type: "application/json" }),
+        );
+        link.download = "receipts.json";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      }
+      document.addEventListener("click", (e) => {
+        const el = e.target.closest("[data-issue],[data-node],[data-step],[data-tab],[data-action]");
+        if (!el) return;
+        const d = el.dataset;
+        if (d.node) return inspect(d.node);
+        if (d.action === "copyCode") return copy($("dialog").querySelector("pre").textContent);
+        if (d.action === "copy") return copy(JSON.stringify(handoff(issue(selected)), null, 2));
+        if ($("dialog").open) $("dialog").close();
+        if (d.tab) navigate(d.tab);
+        if (d.issue) navigate("issue", d.issue);
+        if (d.step) navigate(tab, "q-4", Number(d.step));
+        if (d.action === "commands") showCommands();
+        if (d.action === "inspect") showHandoff();
+        if (d.action === "copyCmd") copy(command(issue(selected)));
+        if (d.action === "download") download();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.target.matches("g[role=button]") && ["Enter", " "].includes(e.key)) {
+          e.preventDefault();
+          e.target.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        }
+      });
+      window.addEventListener("hashchange", route);
+      route();
+    </script>
+  </body>
+</html>
